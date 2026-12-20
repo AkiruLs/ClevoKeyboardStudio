@@ -51,7 +51,6 @@
     - **ARDOR GAMING (раздел драйверов и ПО):** [ardor-gaming.com/drivers](https://ardor-gaming.com/drivers/) — найдите свою модель ноутбука и скачайте архив `Control Center`.
     - **Dream Machines (совместимые платформы Clevo):** [dreammachines.eu/en/drivers](https://dreammachines.eu/en/drivers) или [dreammachines.pl/en/drivers](https://dreammachines.pl/en/drivers) — выберите аналогичную серию ноутбука.
     - **Microsoft Store (`Control Center 3.0` от `CLEVO CO.`):** [поиск в Microsoft Store](https://apps.microsoft.com/search?query=Control+Center+3.0) *(на некоторых моделях UWP-версия из Store требует отдельно установленных `AcpiBridge` и `InsydeDCHU.dll` из пакета производителя)*.
-  - **Open-source альтернатива всему Control Center** (отдельный проект, не входит в комплект): [custom-clevo-laptop-controller-windows-app](https://github.com/farukborann/custom-clevo-laptop-controller-windows-app) — сторонний контроллер вентиляторов, режимов питания и подсветки для Clevo.
 - Проверено на ноутбуке **ARDOR GAMING NP5x_60_7x_RNx1** (Clevo `KbType = 6`, Control Center v6.069)
 
 ## Сборка из исходников
