@@ -577,21 +577,77 @@ namespace ClevoKeyboardStudio
         public Color InitialColor { get; private set; }
         public int InitialBrightnessLevel { get; private set; }
         public bool IsAvailable { get; private set; }
+        public string ResolvedDllDir { get; private set; }
 
         private static readonly int[] OfficialBrightnessValues = { 0, 47, 95, 143, 191 };
+
+        public static string FindDchuDllDir()
+        {
+            var candidates = new List<string>
+            {
+                AppDomain.CurrentDomain.BaseDirectory,
+                DchuNative.DefaultDllDir,
+                @"C:\Program Files\ControlCenter",
+                @"C:\Program Files (x86)\ControlCenter3.0",
+                @"C:\Program Files\ControlCenter3.0",
+                @"C:\Program Files (x86)\Clevo\ControlCenter",
+                @"C:\Program Files\Clevo\ControlCenter",
+                Environment.SystemDirectory
+            };
+
+            string wow64 = Environment.GetFolderPath(Environment.SpecialFolder.SystemX86);
+            if (!string.IsNullOrEmpty(wow64)) candidates.Add(wow64);
+
+            // Check direct OEM subfolders without scanning the entire disk
+            string[] oemRoots = { @"C:\Program Files (x86)\OEM", @"C:\Program Files\OEM", @"C:\Program Files (x86)", @"C:\Program Files" };
+            foreach (string root in oemRoots)
+            {
+                try
+                {
+                    if (!Directory.Exists(root)) continue;
+                    foreach (string sub in Directory.GetDirectories(root))
+                    {
+                        string name = Path.GetFileName(sub) ?? "";
+                        if (name.IndexOf("ControlCenter", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            name.IndexOf("Clevo", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            name.IndexOf("DCHU", StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            candidates.Add(sub);
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            foreach (string dir in candidates)
+            {
+                try
+                {
+                    if (!string.IsNullOrEmpty(dir) &&
+                        Directory.Exists(dir) &&
+                        File.Exists(Path.Combine(dir, DchuNative.DllName)))
+                    {
+                        return dir;
+                    }
+                }
+                catch { }
+            }
+            return null;
+        }
 
         public void Initialize()
         {
             try
             {
-                if (!Directory.Exists(DchuNative.DefaultDllDir) ||
-                    !File.Exists(Path.Combine(DchuNative.DefaultDllDir, DchuNative.DllName)))
+                string dllDir = FindDchuDllDir();
+                if (string.IsNullOrEmpty(dllDir))
                 {
                     IsAvailable = false;
                     return;
                 }
 
-                DchuNative.SetDllDirectory(DchuNative.DefaultDllDir);
+                ResolvedDllDir = dllDir;
+                DchuNative.SetDllDirectory(dllDir);
 
                 byte[] buf13 = new byte[256];
                 int ret13 = DchuNative.GetDCHU_Data_Buffer(13, buf13);

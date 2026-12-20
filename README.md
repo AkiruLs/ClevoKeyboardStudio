@@ -44,7 +44,11 @@
 ## Требования
 
 - Windows 10 / 11 (x64)
-- Установленный официальный пакет **Control Center** (`C:\Program Files (x86)\ControlCenter\InsydeDCHU.dll`)
+- Установленный официальный пакет **Control Center** (нужна библиотека `InsydeDCHU.dll` и системный драйвер `AcpiBridge.sys`; сам Control Center **не обязан** быть запущен в фоне).
+  - Программа **автоматически ищет** `InsydeDCHU.dll` рядом с `.exe`, в `Program Files (x86)\ControlCenter`, `Program Files\ControlCenter`, папках `ControlCenter3.0` / `OEM` / `Clevo` и системных каталогах Windows.
+  - Где скачать официальный Control Center:
+    - Со страницы драйверов вашей модели ноутбука (например, [ARDOR GAMING](https://ardor-gaming.com) / карточка модели на [DNS](https://www.dns-shop.ru) — там обычно лежит полный пакет с `InsydeDCHU.dll` и драйвером `AcpiBridge.sys`).
+    - [Control Center 3.0 в Microsoft Store (CLEVO CO.)](https://www.microsoft.com/store/apps/9NBLGGH4Q652) *(обратите внимание: UWP-пакет из Store на некоторых моделях требует отдельно установленного драйвера/пакета `AcpiBridge` и `InsydeDCHU.dll` от производителя ноутбука).*
 - Проверено на ноутбуке **ARDOR GAMING NP5x_60_7x_RNx1** (Clevo `KbType = 6`, Control Center v6.069)
 
 ## Сборка из исходников
