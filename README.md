@@ -1,83 +1,86 @@
 # Clevo Keyboard Studio
 
-Лёгкая утилита для Windows для управления однозонной RGB-подсветкой клавиатуры ноутбуков на платформе **Clevo** (через штатную библиотеку `InsydeDCHU.dll` из пакета Control Center).
+**English** | [Русский](README.ru.md)
 
-Написана на чистом C# (WinForms, x64) **без сторонних библиотек, драйверов и NuGet-пакетов**. Не перезаписывает настройки BIOS/EC и по умолчанию возвращает исходный цвет при выходе.
+Lightweight Windows utility for controlling single-zone RGB keyboard backlighting on **Clevo**-based laptops (via the official `InsydeDCHU.dll` library from Control Center).
 
-> **Скачать готовый файл:** [Скачать ClevoKeyboardStudio.exe (Releases)](https://github.com/AkiruLs/ClevoKeyboardStudio/releases/latest) — установка не требуется, просто запустите файл.
+Written in pure C# (WinForms, x64) with **zero third-party libraries, drivers, or NuGet packages**. Does not modify BIOS/EC persistent profiles, requires no administrator privileges, and restores the original backlight color on exit by default.
 
-![Компактное главное окно Clevo Keyboard Studio](docs/screenshots/01_main.png)
+> **Download:** [Download ClevoKeyboardStudio.exe (Releases)](https://github.com/AkiruLs/ClevoKeyboardStudio/releases/latest) — portable, no installer required.
 
-## Возможности
+![Clevo Keyboard Studio — compact main window](docs/screenshots/01_main.png)
 
-- **Умный контекстный интерфейс** — показываются только те параметры, которые реально работают в выбранном режиме; секции реакции на нажатия и звука сворачиваются в одну строку, когда выключены.
-- **5 режимов подсветки**:
-  - **Один цвет** — выбор оттенка через встроенную плавную палитру (цвет клавиатуры обновляется в реальном времени в фоне, без лагов).
-  - **Радуга** — плавный цикл по всему спектру.
-  - **Переливание** — настраиваемая палитра до 16 цветов (добавление и удаление цветов в один клик).
-  - **Дыхание** — мягкая пульсация одним цветом или по всей палитре.
-  - **Экран (Ambilight)** — захват преобладающего цвета экрана через GDI `StretchBlt` в `32×18` с минимальной нагрузкой на CPU.
-- **Яркость и движение**:
-  - **Уровень яркости** — 5 аппаратных уровней Control Center.
-  - **Максимальная яркость (`10%–100%`)** — работает в любом режиме и плавно ограничивает итоговую яркость свечения.
-  - **Минимальная яркость (`0%–100%`)** — отображается в режимах `Экран` и `Дыхание`. При включённой реакции на нажатия или звук без триггера подсветка остаётся выключенной, а при срабатывании учитывает заданный минимальный порог.
-  - **Скорость** (`1%–100%`, точная подстройка `−0.5%` / `+0.5%`, `Пауза / Пуск`) — для анимированных режимов (`Радуга`, `Переливание`, `Дыхание`).
-  - **Плавность** (`0%–100%`) — от мгновенного отклика до мягкого перехода.
-- **Реакция на нажатия (поверх любого режима)**:
-  - Независимые переключатели для **клавиш** и **кнопок мыши** (`GetAsyncKeyState`, без глобальных хуков).
-  - Отдельные настройки **появления** (`Мгнов.–450 мс`) и **угасания** (`150 мс–2.4 с`).
-  - Переключатель **«Не угасать, пока клавиша зажата»** — подсветка держится, пока клавиша или кнопка мыши нажата, и начинает угасать только после отпускания.
-  - Выбор цвета вспышки: **Цвет режима**, **Свои цвета** (по кругу из палитры) или **Случайно** (яркие неповторяющиеся оттенки).
-- **Звук и эквалайзер (WASAPI Loopback FFT)**:
-  - Прямой захват системного звука Windows с разложением на 8 полос (`60, 150, 350, 750, 1.5k, 3k, 6k, 12k` Гц).
-  - Интерактивная линия эквалайзера с сегментными LED-индикаторами, удержанием пиков (peak-hold) и пресетами (`Ровный`, `Басы`, `Вокал`, `Верха`). Двойной клик или правый клик по полосе сбрасывает её в `1×`.
-- **Работа в фоне**: сворачивание в трей при активной анимации, автоматическое сохранение настроек в `%APPDATA%\ClevoKeyboardStudio\settings.ini` (рядом с `.exe` ничего не создаётся; открыть папку можно кнопкой **«Папка настроек»** в шапке окна).
+## Features
 
-![Активный режим Экран, реакция на нажатия с удержанием и эквалайзер](docs/screenshots/02_active_eq.png)
+- **Bilingual UI (English / Russian)** — auto-detects Windows language on first run, with a live **`EN` / `RU`** toggle in the header (no restart required).
+- **Contextual layout** — only displays controls relevant to the selected mode; the key-reaction and audio sections collapse cleanly to a single row when turned off.
+- **5 lighting modes**:
+  - **Static** — smooth live color picker (updates the keyboard in a background thread without UI lag).
+  - **Rainbow** — continuous hue cycle across the full spectrum.
+  - **Gradient** — customizable palette up to 16 colors (add/remove swatches in one click).
+  - **Breathing** — soft pulse using a single color or your full palette.
+  - **Screen (Ambilight)** — samples the dominant screen color using GDI `StretchBlt` into `32×18` with low CPU usage.
+- **Brightness & motion**:
+  - **Level** — 5 hardware brightness steps from Control Center.
+  - **Max brightness (`10%–100%`)** — always available; smoothly caps output brightness in every mode.
+  - **Min brightness (`0%–100%`)** — shown for `Screen` and `Breathing`. When key-press or audio reaction is enabled, the keyboard stays off while idle and respects the minimum threshold once triggered.
+  - **Speed** (`1%–100%`, fine `−0.5` / `+0.5` steps, `Pause / Play`) — shown for animated modes (`Rainbow`, `Gradient`, `Breathing`).
+  - **Smoothness** (`0%–100%`) — controls interpolation/smoothing in every non-static mode.
+- **Key & click reaction (overlay on any mode)**:
+  - Separate toggles for **Keyboard** keys and **Mouse** buttons (`GetAsyncKeyState`, no global hooks).
+  - Independent **Attack** (`Instant–450 ms`) and **Decay** (`150 ms–2.4 s`) sliders.
+  - **Stay lit while key is held** — keeps the flash lit until the key/button is released.
+  - Flash color options: **Mode color**, **Custom** (cycles through your palette), or **Random** (vivid non-repeating hues).
+- **Audio equalizer (WASAPI Loopback FFT)**:
+  - Captures system audio directly via Windows WASAPI Loopback across 8 logarithmic bands (`60, 150, 350, 750, 1.5k, 3k, 6k, 12k` Hz).
+  - Interactive studio equalizer curve with segmented LED spectrum bars, peak-hold caps, and presets (`Flat`, `Bass`, `Vocal`, `Treble`). Double-click or right-click any band to reset it to `1×`.
+- **Settings & tray**: minimizes to the system tray when effects are active; saves settings to `%APPDATA%\ClevoKeyboardStudio\settings.ini` (click **Settings folder** in the header to open it directly).
 
-## Палитра выбора цвета
+![Active Screen mode, key-press hold reaction, and studio audio equalizer](docs/screenshots/02_active_eq.png)
 
-Живой предпросмотр работает в фоновом потоке с объединением кадров (`BeginSetAllColor`), поэтому перетаскивание точки цвета остаётся плавным.
+## Live Color Picker
 
-![Палитра выбора цвета](docs/screenshots/03_color_picker.png)
+Color preview is dispatched on a background coalescing thread (`BeginSetAllColor`), so dragging across the palette stays smooth.
 
-## Требования
+![Color picker](docs/screenshots/03_color_picker.png)
+
+## Requirements
 
 - Windows 10 / 11 (x64)
-- Установленный официальный пакет **Control Center** (нужна библиотека `InsydeDCHU.dll` и системный драйвер `AcpiBridge.sys`; сам Control Center **не обязан** быть запущен в фоне).
-  - Программа **автоматически ищет** `InsydeDCHU.dll` рядом с `.exe`, в `Program Files (x86)\ControlCenter`, `Program Files\ControlCenter`, папках `ControlCenter3.0` / `OEM` / `Clevo` и системных каталогах Windows.
-  - **Где скачать официальный Control Center** (нужен полный пакет с `InsydeDCHU.dll` и драйвером `AcpiBridge.sys`):
-    - **CLEVO (официальный портал загрузок):** [clevo.com.tw/e-service/download/default.asp](https://www.clevo.com.tw/e-service/download/default.asp) — выберите серию вашего шасси (например, `NP5_6_7xRNx1`) и раздел `All` / `Others`. *(Старый минималистичный дизайн сайта — это официальный портал Clevo.)*
-    - **ARDOR GAMING (раздел драйверов и ПО):** [ardor-gaming.com/drivers](https://ardor-gaming.com/drivers/) — найдите свою модель ноутбука и скачайте архив `Control Center`.
-    - **Dream Machines (совместимые платформы Clevo):** [dreammachines.eu/en/drivers](https://dreammachines.eu/en/drivers) или [dreammachines.pl/en/drivers](https://dreammachines.pl/en/drivers) — выберите аналогичную серию ноутбука.
-    - **Microsoft Store (`Control Center 3.0` от `CLEVO CO.`):** [поиск в Microsoft Store](https://apps.microsoft.com/search?query=Control+Center+3.0) *(на некоторых моделях UWP-версия из Store требует отдельно установленных `AcpiBridge` и `InsydeDCHU.dll` из пакета производителя)*.
-- Проверено на ноутбуке **ARDOR GAMING NP5x_60_7x_RNx1** (Clevo `KbType = 6`, Control Center v6.069)
+- Official **Control Center** package installed (provides `InsydeDCHU.dll` and the signed `AcpiBridge.sys` driver; the Control Center UI itself does **not** need to stay running).
+  - The app **automatically searches** for `InsydeDCHU.dll` next to the `.exe`, in `Program Files (x86)\ControlCenter`, `Program Files\ControlCenter`, `ControlCenter3.0` / `OEM` / `Clevo` folders, and Windows system directories.
+  - **Official download sources** (look for the full package containing `InsydeDCHU.dll` and `AcpiBridge.sys`):
+    - **CLEVO (official portal):** [clevo.com.tw/e-service/download/default.asp](https://www.clevo.com.tw/e-service/download/default.asp) — select your chassis series (e.g. `NP5_6_7xRNx1`) and `All` / `Others`.
+    - **ARDOR GAMING (drivers & software):** [ardor-gaming.com/drivers](https://ardor-gaming.com/drivers/)
+    - **Dream Machines (compatible Clevo chassis):** [dreammachines.eu/en/drivers](https://dreammachines.eu/en/drivers) or [dreammachines.pl/en/drivers](https://dreammachines.pl/en/drivers)
+    - **Microsoft Store (`Control Center 3.0` by `CLEVO CO.`):** [search in Microsoft Store](https://apps.microsoft.com/search?query=Control+Center+3.0) *(some models still require the vendor driver package for `AcpiBridge.sys` and `InsydeDCHU.dll`)*.
+- Tested on **ARDOR GAMING NP5x_60_7x_RNx1** (Clevo `KbType = 6`, Control Center v6.069).
 
-## Сборка из исходников
+## Building from Source
 
-Visual Studio и сторонние зависимости не требуются — используется встроенный компилятор .NET Framework 4.x:
+No Visual Studio or external dependencies required — uses the built-in .NET Framework 4.x compiler:
 
 ```bat
 build.bat
 ```
 
-После сборки рядом появится `ClevoKeyboardStudio.exe`.
+This produces `ClevoKeyboardStudio.exe` in the project directory.
 
-## Безопасность
+## Safety
 
-- Программа **не вызывает** `WriteAppSettings` и не изменяет постоянные профили подсветки в BIOS/EC.
-- Использует ту же схему масштабирования каналов RGB, что и официальный `CC40` (`R/2, G/2, B/2` для `KbType 6 / 22`).
-- Переключатель **«Вернуть исходную подсветку при выходе»** включён по умолчанию.
-- Не является официальным ПО Clevo — используйте на свой страх и риск.
+- Never calls `WriteAppSettings` and does not alter persistent BIOS/EC lighting profiles.
+- Applies the same RGB channel scaling as official `CC40` (`R/2, G/2, B/2` for `KbType 6 / 22`).
+- **Restore original backlight on exit** is enabled by default.
+- Unofficial tool, not affiliated with Clevo — use at your own risk.
 
-## Структура проекта
+## Project Structure
 
-- `Hardware.cs` — работа с `InsydeDCHU.dll`, фоновая очередь отправки цвета, захват экрана, `GetAsyncKeyState`, WASAPI Loopback + FFT.
-- `StudioControls.cs` — кастомные элементы интерфейса (переключатели, слайдеры, сегментные панели, анализатор-эквалайзер, быстрая палитра).
-- `Program.cs` — главное окно, контекстная компоновка, логика эффектов, трей и сохранение `settings.ini`.
-- `app.ico` — иконка приложения.
-- `build.bat` — скрипт сборки через `csc.exe`.
+- `Hardware.cs` — `InsydeDCHU.dll` auto-discovery and async sender, GDI screen sampling, `GetAsyncKeyState` input polling, WASAPI Loopback + FFT.
+- `StudioControls.cs` — localization helper (`Loc`), custom theme controls (toggles, sliders, segmented bars, LED analyzer EQ curve, fast color picker).
+- `Program.cs` — main window, contextual reflow, effects engine, tray icon, and `%APPDATA%` settings persistence.
+- `app.ico` — application icon.
+- `build.bat` — one-click build script using `csc.exe`.
 
-## Лицензия
+## License
 
-Проект распространяется под лицензией **MIT** (подробности в файле `LICENSE`).
+Licensed under the **MIT License** (see `LICENSE`).

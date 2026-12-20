@@ -8,6 +8,12 @@ using System.Windows.Forms;
 
 namespace ClevoKeyboardStudio
 {
+    internal static class Loc
+    {
+        public static bool IsEn = false;
+        public static string T(string ru, string en) { return IsEn ? en : ru; }
+    }
+
     internal static class StudioTheme
     {
         // Deep carbon ink & matte graphite — clean hardware instrument palette
@@ -820,7 +826,7 @@ namespace ClevoKeyboardStudio
             _onPreview = onPreview;
             ColorUtils.ColorToHsv(initialColor, out _hue, out _sat, out _val);
 
-            Text = "Выбор цвета — " + titleHint;
+            Text = Loc.T("Выбор цвета — ", "Pick color — ") + titleHint;
             AutoScaleMode = AutoScaleMode.None;
             ClientSize = new Size(510, 326);
             FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -909,7 +915,7 @@ namespace ClevoKeyboardStudio
             int rx = 304;
             Controls.Add(new Label
             {
-                Text = "Было / стало",
+                Text = Loc.T("Было / стало", "Before / after"),
                 Location = new Point(rx, 16),
                 Size = new Size(188, 20),
                 ForeColor = StudioTheme.TextMuted,
@@ -968,7 +974,9 @@ namespace ClevoKeyboardStudio
 
             Controls.Add(new Label
             {
-                Text = "Цвет клавиатуры обновляется плавно в фоне при перетаскивании.",
+                Text = Loc.T(
+                    "Цвет клавиатуры обновляется плавно в фоне при перетаскивании.",
+                    "Keyboard color updates smoothly in the background while dragging."),
                 Location = new Point(18, 253),
                 Size = new Size(474, 18),
                 ForeColor = StudioTheme.TextDim,
@@ -977,7 +985,7 @@ namespace ClevoKeyboardStudio
 
             var btnOk = new StudioButton
             {
-                Text = "Применить цвет",
+                Text = Loc.T("Применить цвет", "Apply color"),
                 Location = new Point(18, 276),
                 Size = new Size(320, 36),
                 Primary = true
@@ -993,7 +1001,7 @@ namespace ClevoKeyboardStudio
 
             var btnCancel = new StudioButton
             {
-                Text = "Отмена",
+                Text = Loc.T("Отмена", "Cancel"),
                 Location = new Point(348, 276),
                 Size = new Size(144, 36)
             };

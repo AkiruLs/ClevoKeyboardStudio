@@ -31,6 +31,7 @@ namespace ClevoKeyboardStudio
         private readonly AudioSpectrumMonitor _audio = new AudioSpectrumMonitor();
         private readonly Timer _effectTimer = new Timer();
         private readonly NotifyIcon _trayIcon;
+        private readonly ToolTip _toolTip = new ToolTip();
         private readonly string _settingsPath;
         private bool _suppressEvents = false;
 
@@ -39,13 +40,18 @@ namespace ClevoKeyboardStudio
         private Panel _liveStrip;
         private Panel _workspace;
         private Panel _footerRow;
+        private StudioButton _btnLang, _btnSettingsDir, _btnReset;
         private StudioToggle _tglRestoreOnExit;
         private Label _lblStatus;
+
+        // Tray menu items
+        private ToolStripMenuItem _miOpen, _miResetExit, _miExit;
 
         // Section panels
         private Panel _secMode, _secTune, _secPress, _secAudio;
 
         // Section 1: Mode & Palette
+        private Label _lblModeHeading;
         private StudioSegmented _segMode;
         private StudioButton _btnPickMainColor;
         private Label _lblPaletteTitle;
@@ -53,6 +59,7 @@ namespace ClevoKeyboardStudio
         private FlowLayoutPanel _flpColors;
 
         // Section 2: Brightness & Motion
+        private Label _lblTuneHeading;
         private StudioSlider _sldBrightness, _sldMaxBright, _sldMinBright, _sldSpeed, _sldSmooth;
         private Label _lblBrightnessTitle, _lblBrightnessVal;
         private Label _lblMaxBrightTitle, _lblMaxBrightVal;
@@ -63,6 +70,7 @@ namespace ClevoKeyboardStudio
         private Panel _divTuneMotion;
 
         // Section 3: Press reaction (collapsible)
+        private Label _lblPressHeading;
         private StudioToggle _tglPressKb, _tglPressMouse, _tglPressHold;
         private StudioSlider _sldAttack, _sldDecay;
         private Label _lblAttackTitle, _lblAttackVal, _lblDecayTitle, _lblDecayVal;
@@ -72,6 +80,7 @@ namespace ClevoKeyboardStudio
         private StudioButton _btnStepPressColor;
 
         // Section 4: Audio equalizer (collapsible)
+        private Label _lblAudioHeading;
         private StudioToggle _tglAudio;
         private StudioSegmented _segEqPreset;
         private StudioSlider _sldAudioGain;
@@ -124,6 +133,9 @@ namespace ClevoKeyboardStudio
 
         public MainForm()
         {
+            // Default to Russian on Russian Windows, English otherwise (overridden by settings.ini)
+            Loc.IsEn = !string.Equals(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName, "ru", StringComparison.OrdinalIgnoreCase);
+
             Text = "Clevo Keyboard Studio";
             AutoScaleMode = AutoScaleMode.None;
             ClientSize = new Size(Pad * 2 + ContentW, 420);
@@ -152,14 +164,15 @@ namespace ClevoKeyboardStudio
             BuildUi();
 
             var trayMenu = new ContextMenuStrip();
-            trayMenu.Items.Add("Открыть", null, (s, e) => ShowFromTray());
-            trayMenu.Items.Add("Сбросить и выйти", null, (s, e) =>
+            _miOpen = new ToolStripMenuItem("", null, (s, e) => ShowFromTray());
+            _miResetExit = new ToolStripMenuItem("", null, (s, e) =>
             {
                 StopEffect();
                 _kb.RestoreInitial();
                 Close();
             });
-            trayMenu.Items.Add("Выход", null, (s, e) => Close());
+            _miExit = new ToolStripMenuItem("", null, (s, e) => Close());
+            trayMenu.Items.AddRange(new ToolStripItem[] { _miOpen, _miResetExit, _miExit });
 
             _trayIcon = new NotifyIcon
             {
@@ -174,7 +187,7 @@ namespace ClevoKeyboardStudio
             _effectTimer.Tick += EffectTimer_Tick;
 
             RebuildColorChips();
-            UpdatePressColorUi();
+            ApplyLanguage();
             UpdateLiveAccentStrip(_staticColor);
             ReflowLayout();
         }
@@ -192,32 +205,48 @@ namespace ClevoKeyboardStudio
             {
                 Text = "Clevo Keyboard Studio",
                 Location = new Point(Pad, 14),
-                Size = new Size(300, 30),
+                Size = new Size(280, 30),
                 Font = StudioTheme.WordmarkFont,
                 ForeColor = StudioTheme.TextPrimary,
                 TextAlign = ContentAlignment.MiddleLeft
             });
 
-            var tip = new ToolTip();
-            var btnSettingsDir = new StudioButton
+            _btnLang = new StudioButton
             {
-                Text = "Папка настроек",
-                Location = new Point(ClientSize.Width - Pad - 222, 14),
-                Size = new Size(122, 30),
+                Text = Loc.IsEn ? "RU" : "EN",
+                Location = new Point(ClientSize.Width - Pad - 270, 14),
+                Size = new Size(42, 30),
+                Subtle = true,
+                Font = StudioTheme.SmallFont
+            };
+            _btnLang.Click += (s, e) =>
+            {
+                Loc.IsEn = !Loc.IsEn;
+                ApplyLanguage();
+                SaveSettings();
+                ReflowLayout();
+            };
+            _headerBar.Controls.Add(_btnLang);
+
+            _btnSettingsDir = new StudioButton
+            {
+                Text = "",
+                Location = new Point(ClientSize.Width - Pad - 224, 14),
+                Size = new Size(124, 30),
                 Subtle = true
             };
-            tip.SetToolTip(btnSettingsDir, _settingsPath);
-            btnSettingsDir.Click += (s, e) => OpenSettingsFolder();
-            _headerBar.Controls.Add(btnSettingsDir);
+            _toolTip.SetToolTip(_btnSettingsDir, _settingsPath);
+            _btnSettingsDir.Click += (s, e) => OpenSettingsFolder();
+            _headerBar.Controls.Add(_btnSettingsDir);
 
-            var btnReset = new StudioButton
+            _btnReset = new StudioButton
             {
-                Text = "Сбросить",
+                Text = "",
                 Location = new Point(ClientSize.Width - Pad - 94, 14),
                 Size = new Size(94, 30),
                 Subtle = true
             };
-            btnReset.Click += (s, e) =>
+            _btnReset.Click += (s, e) =>
             {
                 _suppressEvents = true;
                 _tglPressKb.Checked = false;
@@ -243,7 +272,7 @@ namespace ClevoKeyboardStudio
                 UpdateLiveAccentStrip(_staticColor);
                 ReflowLayout();
             };
-            _headerBar.Controls.Add(btnReset);
+            _headerBar.Controls.Add(_btnReset);
             Controls.Add(_headerBar);
 
             _liveStrip = new Panel
@@ -294,14 +323,14 @@ namespace ClevoKeyboardStudio
         private void BuildModeSection()
         {
             _secMode = MakeSurface();
-            _secMode.Controls.Add(new Label
+            _lblModeHeading = new Label
             {
-                Text = "Режим подсветки",
                 Location = new Point(InnerX, 14),
                 Size = new Size(220, 24),
                 Font = StudioTheme.HeadingFont,
                 ForeColor = StudioTheme.TextPrimary
-            });
+            };
+            _secMode.Controls.Add(_lblModeHeading);
 
             _btnPickMainColor = new StudioButton
             {
@@ -315,23 +344,21 @@ namespace ClevoKeyboardStudio
             {
                 bool wasRunning = _effectTimer.Enabled;
                 _effectTimer.Stop();
-                Color? picked = OpenLivePicker(_staticColor, "Основной цвет");
+                Color? picked = OpenLivePicker(_staticColor, Loc.T("Основной цвет", "Primary color"));
                 if (picked.HasValue)
                 {
                     _staticColor = picked.Value;
                     _btnPickMainColor.CustomFill = _staticColor;
                     _btnPickMainColor.Text = ColorUtils.ToHex(_staticColor);
                     _btnPickMainColor.Invalidate();
-                    UpdateLiveAccentStrip(_staticColor);
+                    UpdateLiveAccentStrip(ColorUtils.ApplyMaxBrightness(_staticColor, _maxBrightPct));
                     if (_gradientColors.Count > 0)
                     {
                         _gradientColors[0] = _staticColor;
                         RebuildColorChips();
                     }
                     if (_activeMode == EffectMode.Static)
-                    {
                         SetMode(EffectMode.Static, applyImmediately: true);
-                    }
                 }
                 if (wasRunning) EnsureTimerState();
             };
@@ -341,7 +368,7 @@ namespace ClevoKeyboardStudio
             {
                 Location = new Point(InnerX, 50),
                 Size = new Size(InnerW, 34),
-                Items = new[] { "Один цвет", "Радуга", "Переливание", "Дыхание", "Экран" },
+                Items = new[] { "", "", "", "", "" },
                 SelectedIndex = (int)_activeMode
             };
             _segMode.SelectedIndexChanged += (s, e) =>
@@ -354,7 +381,6 @@ namespace ClevoKeyboardStudio
 
             _lblPaletteTitle = new Label
             {
-                Text = "Палитра",
                 Location = new Point(InnerX, 102),
                 Size = new Size(64, 24),
                 ForeColor = StudioTheme.TextMuted,
@@ -363,9 +389,8 @@ namespace ClevoKeyboardStudio
             };
             _btnAddColor = new StudioButton
             {
-                Text = "+ Цвет",
                 Location = new Point(InnerX + 66, 100),
-                Size = new Size(72, 28),
+                Size = new Size(76, 28),
                 CornerRadius = 6
             };
             _btnAddColor.Click += (s, e) =>
@@ -374,7 +399,7 @@ namespace ClevoKeyboardStudio
                 Color next = ColorUtils.HsvToColor((_gradientColors.Count * 58) % 360, 0.9, 1.0);
                 bool wasRunning = _effectTimer.Enabled;
                 _effectTimer.Stop();
-                Color? picked = OpenLivePicker(next, "Новый цвет");
+                Color? picked = OpenLivePicker(next, Loc.T("Новый цвет", "New color"));
                 if (picked.HasValue)
                 {
                     _gradientColors.Add(picked.Value);
@@ -385,16 +410,14 @@ namespace ClevoKeyboardStudio
             };
             _flpColors = new FlowLayoutPanel
             {
-                Location = new Point(InnerX + 148, 97),
-                Size = new Size(InnerW - 148, 34),
+                Location = new Point(InnerX + 150, 97),
+                Size = new Size(InnerW - 150, 34),
                 BackColor = Color.Transparent,
                 WrapContents = false,
                 AutoScroll = true
             };
 
-            _secMode.Controls.Add(_lblPaletteTitle);
-            _secMode.Controls.Add(_btnAddColor);
-            _secMode.Controls.Add(_flpColors);
+            _secMode.Controls.AddRange(new Control[] { _lblPaletteTitle, _btnAddColor, _flpColors });
         }
 
         private void BuildTuneSection()
@@ -402,19 +425,18 @@ namespace ClevoKeyboardStudio
             _secTune = MakeSurface();
             _suppressEvents = true;
 
-            _secTune.Controls.Add(new Label
+            _lblTuneHeading = new Label
             {
-                Text = "Яркость",
                 Location = new Point(InnerX, 14),
                 Size = new Size(180, 22),
                 Font = StudioTheme.HeadingFont,
                 ForeColor = StudioTheme.TextPrimary
-            });
+            };
+            _secTune.Controls.Add(_lblTuneHeading);
 
-            // Always visible row: Hardware brightness + Max brightness side-by-side
             int halfW = (InnerW - 28) / 2;
             int brInit = _kb.IsAvailable ? _kb.InitialBrightnessLevel : 4;
-            _lblBrightnessTitle = new Label { Text = "Уровень", Location = new Point(InnerX, 46), Size = new Size(64, 22), ForeColor = StudioTheme.TextMuted, Font = StudioTheme.SmallFont, TextAlign = ContentAlignment.MiddleLeft };
+            _lblBrightnessTitle = new Label { Location = new Point(InnerX, 46), Size = new Size(64, 22), ForeColor = StudioTheme.TextMuted, Font = StudioTheme.SmallFont, TextAlign = ContentAlignment.MiddleLeft };
             _sldBrightness = new StudioSlider { Location = new Point(InnerX + 66, 45), Size = new Size(halfW - 114, 24), Minimum = 0, Maximum = 4, Value = brInit };
             _lblBrightnessVal = new Label { Text = (brInit * 25) + "%", Location = new Point(InnerX + halfW - 46, 46), Size = new Size(46, 22), ForeColor = StudioTheme.TextPrimary, Font = StudioTheme.SmallFont, TextAlign = ContentAlignment.MiddleRight };
             _sldBrightness.ValueChanged += (s, e) =>
@@ -424,8 +446,8 @@ namespace ClevoKeyboardStudio
             };
 
             int rx = InnerX + halfW + 28;
-            _lblMaxBrightTitle = new Label { Text = "Макс. яркость", Location = new Point(rx, 46), Size = new Size(96, 22), ForeColor = StudioTheme.TextMuted, Font = StudioTheme.SmallFont, TextAlign = ContentAlignment.MiddleLeft };
-            _sldMaxBright = new StudioSlider { Location = new Point(rx + 98, 45), Size = new Size(halfW - 146, 24), Minimum = 10, Maximum = 100, Value = _maxBrightPct };
+            _lblMaxBrightTitle = new Label { Location = new Point(rx, 46), Size = new Size(98, 22), ForeColor = StudioTheme.TextMuted, Font = StudioTheme.SmallFont, TextAlign = ContentAlignment.MiddleLeft };
+            _sldMaxBright = new StudioSlider { Location = new Point(rx + 100, 45), Size = new Size(halfW - 148, 24), Minimum = 10, Maximum = 100, Value = _maxBrightPct };
             _lblMaxBrightVal = new Label { Text = _maxBrightPct + "%", Location = new Point(rx + halfW - 46, 46), Size = new Size(46, 22), ForeColor = StudioTheme.TextPrimary, Font = StudioTheme.SmallFont, TextAlign = ContentAlignment.MiddleRight };
             _sldMaxBright.ValueChanged += (s, e) =>
             {
@@ -439,12 +461,10 @@ namespace ClevoKeyboardStudio
                 }
             };
 
-            // Subtle divider separating always-visible brightness from contextual rows
             _divTuneMotion = new Panel { Location = new Point(InnerX, 80), Size = new Size(InnerW, 1), BackColor = StudioTheme.Hairline };
 
-            // Contextual: Min brightness (Ambilight / Breathing only)
-            _lblMinBrightTitle = new Label { Text = "Мин. яркость", Location = new Point(InnerX, 94), Size = new Size(96, 22), ForeColor = StudioTheme.TextMuted, Font = StudioTheme.SmallFont, TextAlign = ContentAlignment.MiddleLeft };
-            _sldMinBright = new StudioSlider { Location = new Point(InnerX + 100, 93), Size = new Size(InnerW - 152, 24), Minimum = 0, Maximum = 100, Value = _minBrightPct };
+            _lblMinBrightTitle = new Label { Location = new Point(InnerX, 94), Size = new Size(98, 22), ForeColor = StudioTheme.TextMuted, Font = StudioTheme.SmallFont, TextAlign = ContentAlignment.MiddleLeft };
+            _sldMinBright = new StudioSlider { Location = new Point(InnerX + 102, 93), Size = new Size(InnerW - 154, 24), Minimum = 0, Maximum = 100, Value = _minBrightPct };
             _lblMinBrightVal = new Label { Text = _minBrightPct + "%", Location = new Point(ContentW - InnerX - 48, 94), Size = new Size(48, 22), ForeColor = StudioTheme.TextPrimary, Font = StudioTheme.SmallFont, TextAlign = ContentAlignment.MiddleRight };
             _sldMinBright.ValueChanged += (s, e) =>
             {
@@ -453,12 +473,11 @@ namespace ClevoKeyboardStudio
                 if (!_suppressEvents) SaveSettings();
             };
 
-            // Contextual: Speed (Rainbow / Gradient / Breathing only)
-            _lblSpeedTitle = new Label { Text = "Скорость", Location = new Point(InnerX, 126), Size = new Size(96, 22), ForeColor = StudioTheme.TextMuted, Font = StudioTheme.SmallFont, TextAlign = ContentAlignment.MiddleLeft };
-            _sldSpeed = new StudioSlider { Location = new Point(InnerX + 100, 125), Size = new Size(InnerW - 322, 24), Minimum = 1, Maximum = 100, Value = Math.Max(1, Math.Min(100, (int)Math.Round(_fineSpeedPct))) };
+            _lblSpeedTitle = new Label { Location = new Point(InnerX, 126), Size = new Size(98, 22), ForeColor = StudioTheme.TextMuted, Font = StudioTheme.SmallFont, TextAlign = ContentAlignment.MiddleLeft };
+            _sldSpeed = new StudioSlider { Location = new Point(InnerX + 102, 125), Size = new Size(InnerW - 324, 24), Minimum = 1, Maximum = 100, Value = Math.Max(1, Math.Min(100, (int)Math.Round(_fineSpeedPct))) };
             _lblSpeedVal = new Label { Text = FormatSpeed(_fineSpeedPct), Location = new Point(InnerX + InnerW - 218, 126), Size = new Size(48, 22), ForeColor = StudioTheme.TextPrimary, Font = StudioTheme.SmallFont, TextAlign = ContentAlignment.MiddleRight };
             _btnSpeedMinus = new StudioButton { Text = "−0.5", Location = new Point(InnerX + InnerW - 164, 124), Size = new Size(44, 24), CornerRadius = 5, Font = StudioTheme.SmallFont };
-            _btnPauseResume = new StudioButton { Text = "Пауза", Location = new Point(InnerX + InnerW - 114, 124), Size = new Size(64, 24), CornerRadius = 5, Font = StudioTheme.SmallFont };
+            _btnPauseResume = new StudioButton { Text = "", Location = new Point(InnerX + InnerW - 114, 124), Size = new Size(64, 24), CornerRadius = 5, Font = StudioTheme.SmallFont };
             _btnSpeedPlus = new StudioButton { Text = "+0.5", Location = new Point(InnerX + InnerW - 44, 124), Size = new Size(44, 24), CornerRadius = 5, Font = StudioTheme.SmallFont };
 
             _sldSpeed.ValueChanged += (s, e) =>
@@ -472,9 +491,8 @@ namespace ClevoKeyboardStudio
             _btnSpeedPlus.Click += (s, e) => NudgeFineSpeed(0.5);
             _btnPauseResume.Click += (s, e) => TogglePause();
 
-            // Contextual: Smoothness (all modes except Static)
-            _lblSmoothTitle = new Label { Text = "Плавность", Location = new Point(InnerX, 158), Size = new Size(96, 22), ForeColor = StudioTheme.TextMuted, Font = StudioTheme.SmallFont, TextAlign = ContentAlignment.MiddleLeft };
-            _sldSmooth = new StudioSlider { Location = new Point(InnerX + 100, 157), Size = new Size(InnerW - 152, 24), Minimum = 0, Maximum = 100, Value = _smoothPct };
+            _lblSmoothTitle = new Label { Location = new Point(InnerX, 158), Size = new Size(98, 22), ForeColor = StudioTheme.TextMuted, Font = StudioTheme.SmallFont, TextAlign = ContentAlignment.MiddleLeft };
+            _sldSmooth = new StudioSlider { Location = new Point(InnerX + 102, 157), Size = new Size(InnerW - 154, 24), Minimum = 0, Maximum = 100, Value = _smoothPct };
             _lblSmoothVal = new Label { Text = _smoothPct + "%", Location = new Point(ContentW - InnerX - 48, 158), Size = new Size(48, 22), ForeColor = StudioTheme.TextPrimary, Font = StudioTheme.SmallFont, TextAlign = ContentAlignment.MiddleRight };
             _sldSmooth.ValueChanged += (s, e) =>
             {
@@ -503,29 +521,18 @@ namespace ClevoKeyboardStudio
         private void BuildPressSection()
         {
             _secPress = MakeSurface();
-            _secPress.Controls.Add(new Label
+            _lblPressHeading = new Label
             {
-                Text = "Реакция на нажатия",
                 Location = new Point(InnerX, 14),
                 Size = new Size(200, 24),
                 Font = StudioTheme.HeadingFont,
-                ForeColor = StudioTheme.TextPrimary
-            });
+                ForeColor = StudioTheme.TextPrimary,
+                UseMnemonic = false
+            };
+            _secPress.Controls.Add(_lblPressHeading);
 
-            _tglPressKb = new StudioToggle
-            {
-                Text = "Клавиши",
-                Location = new Point(ContentW - InnerX - 246, 13),
-                Size = new Size(118, 26),
-                Checked = _pressKb
-            };
-            _tglPressMouse = new StudioToggle
-            {
-                Text = "Мышь",
-                Location = new Point(ContentW - InnerX - 116, 13),
-                Size = new Size(116, 26),
-                Checked = _pressMouse
-            };
+            _tglPressKb = new StudioToggle { Location = new Point(ContentW - InnerX - 246, 13), Size = new Size(118, 26), Checked = _pressKb };
+            _tglPressMouse = new StudioToggle { Location = new Point(ContentW - InnerX - 116, 13), Size = new Size(116, 26), Checked = _pressMouse };
             _tglPressKb.CheckedChanged += (s, e) =>
             {
                 if (_suppressEvents) return;
@@ -544,7 +551,7 @@ namespace ClevoKeyboardStudio
             };
 
             int halfW = (InnerW - 28) / 2;
-            _lblAttackTitle = new Label { Text = "Появление", Location = new Point(InnerX, 54), Size = new Size(76, 22), ForeColor = StudioTheme.TextMuted, Font = StudioTheme.SmallFont, TextAlign = ContentAlignment.MiddleLeft };
+            _lblAttackTitle = new Label { Location = new Point(InnerX, 54), Size = new Size(76, 22), ForeColor = StudioTheme.TextMuted, Font = StudioTheme.SmallFont, TextAlign = ContentAlignment.MiddleLeft };
             _sldAttack = new StudioSlider { Location = new Point(InnerX + 78, 53), Size = new Size(halfW - 136, 24), Minimum = 0, Maximum = 100, Value = _pressAttackPct };
             _lblAttackVal = new Label { Text = FormatAttackLabel(_pressAttackPct), Location = new Point(InnerX + halfW - 56, 54), Size = new Size(56, 22), ForeColor = StudioTheme.TextPrimary, Font = StudioTheme.SmallFont, TextAlign = ContentAlignment.MiddleRight };
             _sldAttack.ValueChanged += (s, e) =>
@@ -555,7 +562,7 @@ namespace ClevoKeyboardStudio
             };
 
             int rx2 = InnerX + halfW + 28;
-            _lblDecayTitle = new Label { Text = "Угасание", Location = new Point(rx2, 54), Size = new Size(72, 22), ForeColor = StudioTheme.TextMuted, Font = StudioTheme.SmallFont, TextAlign = ContentAlignment.MiddleLeft };
+            _lblDecayTitle = new Label { Location = new Point(rx2, 54), Size = new Size(72, 22), ForeColor = StudioTheme.TextMuted, Font = StudioTheme.SmallFont, TextAlign = ContentAlignment.MiddleLeft };
             _sldDecay = new StudioSlider { Location = new Point(rx2 + 74, 53), Size = new Size(halfW - 132, 24), Minimum = 5, Maximum = 100, Value = _pressDecayPct };
             _lblDecayVal = new Label { Text = FormatDecayLabel(_pressDecayPct), Location = new Point(rx2 + halfW - 56, 54), Size = new Size(56, 22), ForeColor = StudioTheme.TextPrimary, Font = StudioTheme.SmallFont, TextAlign = ContentAlignment.MiddleRight };
             _sldDecay.ValueChanged += (s, e) =>
@@ -565,25 +572,19 @@ namespace ClevoKeyboardStudio
                 if (!_suppressEvents) SaveSettings();
             };
 
-            _tglPressHold = new StudioToggle
-            {
-                Text = "Не угасать, пока клавиша зажата",
-                Location = new Point(InnerX, 88),
-                Size = new Size(310, 26),
-                Checked = _pressHold
-            };
+            _tglPressHold = new StudioToggle { Location = new Point(InnerX, 88), Size = new Size(340, 26), Checked = _pressHold };
             _tglPressHold.CheckedChanged += (s, e) =>
             {
                 _pressHold = _tglPressHold.Checked;
                 if (!_suppressEvents) SaveSettings();
             };
 
-            _lblPressColorTitle = new Label { Text = "Цвет вспышки", Location = new Point(InnerX, 126), Size = new Size(98, 28), ForeColor = StudioTheme.TextMuted, Font = StudioTheme.SmallFont, TextAlign = ContentAlignment.MiddleLeft };
+            _lblPressColorTitle = new Label { Location = new Point(InnerX, 126), Size = new Size(98, 28), ForeColor = StudioTheme.TextMuted, Font = StudioTheme.SmallFont, TextAlign = ContentAlignment.MiddleLeft };
             _segPressColorMode = new StudioSegmented
             {
                 Location = new Point(InnerX + 100, 125),
                 Size = new Size(InnerW - 224, 30),
-                Items = new[] { "Цвет режима", "Свои цвета", "Случайно" },
+                Items = new[] { "", "", "" },
                 SelectedIndex = _pressColorMode
             };
             _segPressColorMode.SelectedIndexChanged += (s, e) =>
@@ -596,26 +597,14 @@ namespace ClevoKeyboardStudio
                 ReflowLayout();
             };
 
-            _pnlNextPressColor = new Panel
-            {
-                Location = new Point(ContentW - InnerX - 114, 130),
-                Size = new Size(22, 22),
-                BackColor = StudioTheme.Accent
-            };
+            _pnlNextPressColor = new Panel { Location = new Point(ContentW - InnerX - 114, 130), Size = new Size(22, 22), BackColor = StudioTheme.Accent };
             _pnlNextPressColor.Paint += (s, e) =>
             {
                 using (var pen = new Pen(StudioTheme.HairlineStrong, 1f))
                     e.Graphics.DrawRectangle(pen, 0, 0, _pnlNextPressColor.Width - 1, _pnlNextPressColor.Height - 1);
             };
 
-            _btnStepPressColor = new StudioButton
-            {
-                Text = "Тест",
-                Location = new Point(ContentW - InnerX - 84, 126),
-                Size = new Size(84, 28),
-                Font = StudioTheme.SmallFont,
-                CornerRadius = 6
-            };
+            _btnStepPressColor = new StudioButton { Location = new Point(ContentW - InnerX - 84, 126), Size = new Size(84, 28), Font = StudioTheme.SmallFont, CornerRadius = 6 };
             _btnStepPressColor.Click += (s, e) => AdvancePressColor(triggerFlash: true);
 
             _secPress.Controls.AddRange(new Control[]
@@ -631,22 +620,16 @@ namespace ClevoKeyboardStudio
         private void BuildAudioSection()
         {
             _secAudio = MakeSurface();
-            _secAudio.Controls.Add(new Label
+            _lblAudioHeading = new Label
             {
-                Text = "Звук и эквалайзер",
                 Location = new Point(InnerX, 14),
-                Size = new Size(165, 24),
+                Size = new Size(195, 24),
                 Font = StudioTheme.HeadingFont,
                 ForeColor = StudioTheme.TextPrimary
-            });
-
-            _tglAudio = new StudioToggle
-            {
-                Text = "Вкл.",
-                Location = new Point(ContentW - InnerX - 84, 13),
-                Size = new Size(84, 26),
-                Checked = _overlayAudio
             };
+            _secAudio.Controls.Add(_lblAudioHeading);
+
+            _tglAudio = new StudioToggle { Location = new Point(ContentW - InnerX - 84, 13), Size = new Size(84, 26), Checked = _overlayAudio };
             _tglAudio.CheckedChanged += (s, e) =>
             {
                 if (_suppressEvents) return;
@@ -662,13 +645,7 @@ namespace ClevoKeyboardStudio
                 ReflowLayout();
             };
 
-            _segEqPreset = new StudioSegmented
-            {
-                Location = new Point(InnerX, 50),
-                Size = new Size(280, 28),
-                Items = new[] { "Ровный", "Басы", "Вокал", "Верха" },
-                SelectedIndex = 0
-            };
+            _segEqPreset = new StudioSegmented { Location = new Point(InnerX, 50), Size = new Size(280, 28), Items = new[] { "", "", "", "" }, SelectedIndex = 0 };
             _segEqPreset.SelectedIndexChanged += (s, e) =>
             {
                 if (_suppressEvents) return;
@@ -681,17 +658,8 @@ namespace ClevoKeyboardStudio
                 }
             };
 
-            _lblAudioStatus = new Label
-            {
-                Text = "Выключено",
-                Location = new Point(ContentW - InnerX - 180, 54),
-                Size = new Size(180, 20),
-                ForeColor = StudioTheme.TextDim,
-                Font = StudioTheme.SmallFont,
-                TextAlign = ContentAlignment.MiddleRight
-            };
-
-            _lblAudioGainTitle = new Label { Text = "Чувствительность", Location = new Point(InnerX, 88), Size = new Size(116, 22), ForeColor = StudioTheme.TextMuted, Font = StudioTheme.SmallFont, TextAlign = ContentAlignment.MiddleLeft };
+            _lblAudioStatus = new Label { Location = new Point(ContentW - InnerX - 180, 54), Size = new Size(180, 20), ForeColor = StudioTheme.TextDim, Font = StudioTheme.SmallFont, TextAlign = ContentAlignment.MiddleRight };
+            _lblAudioGainTitle = new Label { Location = new Point(InnerX, 88), Size = new Size(116, 22), ForeColor = StudioTheme.TextMuted, Font = StudioTheme.SmallFont, TextAlign = ContentAlignment.MiddleLeft };
             _sldAudioGain = new StudioSlider { Location = new Point(InnerX + 120, 87), Size = new Size(InnerW - 174, 24), Minimum = 100, Maximum = 400, Value = _audioGainPct };
             _lblAudioGainVal = new Label { Text = _audioGainPct + "%", Location = new Point(ContentW - InnerX - 48, 88), Size = new Size(48, 22), ForeColor = StudioTheme.TextPrimary, Font = StudioTheme.SmallFont, TextAlign = ContentAlignment.MiddleRight };
             _sldAudioGain.ValueChanged += (s, e) =>
@@ -701,11 +669,7 @@ namespace ClevoKeyboardStudio
                 if (!_suppressEvents) SaveSettings();
             };
 
-            _eqControl = new EqualizerCurveControl
-            {
-                Location = new Point(InnerX, 118),
-                Size = new Size(InnerW, 148)
-            };
+            _eqControl = new EqualizerCurveControl { Location = new Point(InnerX, 118), Size = new Size(InnerW, 148) };
             _eqControl.SetWeights(_eqWeightsLoaded, false);
             _eqControl.CurveChanged += (s, e) => SaveSettings();
 
@@ -719,25 +683,12 @@ namespace ClevoKeyboardStudio
 
         private void BuildFooter()
         {
-            _footerRow = new Panel
-            {
-                Location = new Point(0, 0),
-                Size = new Size(ContentW, 28),
-                BackColor = StudioTheme.Bg
-            };
-
-            _tglRestoreOnExit = new StudioToggle
-            {
-                Text = "Вернуть исходную подсветку при выходе",
-                Location = new Point(0, 1),
-                Size = new Size(340, 26),
-                Checked = true
-            };
+            _footerRow = new Panel { Location = new Point(0, 0), Size = new Size(ContentW, 28), BackColor = StudioTheme.Bg };
+            _tglRestoreOnExit = new StudioToggle { Location = new Point(0, 1), Size = new Size(340, 26), Checked = true };
             _lblStatus = new Label
             {
-                Text = _kb.IsAvailable ? "Контроллер Clevo RGB готов" : "Контроллер Clevo не найден",
-                Location = new Point(ContentW - 240, 4),
-                Size = new Size(240, 20),
+                Location = new Point(ContentW - 260, 4),
+                Size = new Size(260, 20),
                 ForeColor = _kb.IsAvailable ? StudioTheme.TextDim : StudioTheme.Danger,
                 Font = StudioTheme.SmallFont,
                 TextAlign = ContentAlignment.MiddleRight
@@ -746,7 +697,63 @@ namespace ClevoKeyboardStudio
             _footerRow.Controls.Add(_lblStatus);
         }
 
-        // Dynamic contextual layout: hides irrelevant controls & compacts window cleanly
+        private void ApplyLanguage()
+        {
+            _btnLang.Text = Loc.IsEn ? "RU" : "EN";
+            _btnSettingsDir.Text = Loc.T("Папка настроек", "Settings folder");
+            _btnReset.Text = Loc.T("Сбросить", "Reset");
+            _toolTip.SetToolTip(_btnLang, Loc.T("Switch to English", "Переключить на русский"));
+            _toolTip.SetToolTip(_btnSettingsDir, _settingsPath);
+
+            _miOpen.Text = Loc.T("Открыть", "Open");
+            _miResetExit.Text = Loc.T("Сбросить и выйти", "Reset and exit");
+            _miExit.Text = Loc.T("Выход", "Exit");
+
+            _lblModeHeading.Text = Loc.T("Режим подсветки", "Lighting mode");
+            _segMode.Items = Loc.IsEn
+                ? new[] { "Static", "Rainbow", "Gradient", "Breathing", "Screen" }
+                : new[] { "Один цвет", "Радуга", "Переливание", "Дыхание", "Экран" };
+            _lblPaletteTitle.Text = Loc.T("Палитра", "Palette");
+            _btnAddColor.Text = Loc.T("+ Цвет", "+ Color");
+
+            _lblTuneHeading.Text = Loc.T("Яркость", "Brightness");
+            _lblBrightnessTitle.Text = Loc.T("Уровень", "Level");
+            _lblMaxBrightTitle.Text = Loc.T("Макс. яркость", "Max brightness");
+            _lblMinBrightTitle.Text = Loc.T("Мин. яркость", "Min brightness");
+            _lblSpeedTitle.Text = Loc.T("Скорость", "Speed");
+            _lblSmoothTitle.Text = Loc.T("Плавность", "Smoothness");
+
+            _lblPressHeading.Text = Loc.T("Реакция на нажатия", "Key & click reaction");
+            _tglPressKb.Text = Loc.T("Клавиши", "Keyboard");
+            _tglPressMouse.Text = Loc.T("Мышь", "Mouse");
+            _lblAttackTitle.Text = Loc.T("Появление", "Attack");
+            _lblDecayTitle.Text = Loc.T("Угасание", "Decay");
+            _lblAttackVal.Text = FormatAttackLabel(_pressAttackPct);
+            _lblDecayVal.Text = FormatDecayLabel(_pressDecayPct);
+            _tglPressHold.Text = Loc.T("Не угасать, пока клавиша зажата", "Stay lit while key is held");
+            _lblPressColorTitle.Text = Loc.T("Цвет вспышки", "Flash color");
+            _segPressColorMode.Items = Loc.IsEn
+                ? new[] { "Mode color", "Custom", "Random" }
+                : new[] { "Цвет режима", "Свои цвета", "Случайно" };
+
+            _lblAudioHeading.Text = Loc.T("Звук и эквалайзер", "Audio equalizer");
+            _tglAudio.Text = Loc.T("Вкл.", "On");
+            _segEqPreset.Items = Loc.IsEn
+                ? new[] { "Flat", "Bass", "Vocal", "Treble" }
+                : new[] { "Ровный", "Басы", "Вокал", "Верха" };
+            _lblAudioGainTitle.Text = Loc.T("Чувствительность", "Sensitivity");
+
+            _tglRestoreOnExit.Text = Loc.T("Вернуть исходную подсветку при выходе", "Restore original backlight on exit");
+            _lblStatus.Text = _kb.IsAvailable
+                ? Loc.T("Контроллер Clevo RGB готов", "Clevo RGB controller ready")
+                : Loc.T("Контроллер Clevo не найден", "Clevo controller not found");
+
+            UpdatePauseButtonUi();
+            UpdatePressColorUi();
+            UpdateAudioStatusText();
+            Invalidate(true);
+        }
+
         private void ReflowLayout()
         {
             if (_secMode == null || _secTune == null || _secPress == null || _secAudio == null || _footerRow == null) return;
@@ -760,7 +767,6 @@ namespace ClevoKeyboardStudio
 
             int y = 0;
 
-            // Section 1: Mode
             _btnPickMainColor.Visible = showMainColor;
             _lblPaletteTitle.Visible = showPalette;
             _btnAddColor.Visible = showPalette;
@@ -769,7 +775,6 @@ namespace ClevoKeyboardStudio
             _secMode.Height = showPalette ? 144 : 98;
             y += _secMode.Height + 12;
 
-            // Section 2: Brightness & Motion
             bool anyMotion = showMinBright || showSpeed || showSmooth;
             _divTuneMotion.Visible = anyMotion;
             int ty = 92;
@@ -777,13 +782,7 @@ namespace ClevoKeyboardStudio
             _lblMinBrightTitle.Visible = showMinBright;
             _sldMinBright.Visible = showMinBright;
             _lblMinBrightVal.Visible = showMinBright;
-            if (showMinBright)
-            {
-                _lblMinBrightTitle.Top = ty + 1;
-                _sldMinBright.Top = ty;
-                _lblMinBrightVal.Top = ty + 1;
-                ty += 34;
-            }
+            if (showMinBright) { _lblMinBrightTitle.Top = ty + 1; _sldMinBright.Top = ty; _lblMinBrightVal.Top = ty + 1; ty += 34; }
 
             _lblSpeedTitle.Visible = showSpeed;
             _sldSpeed.Visible = showSpeed;
@@ -793,59 +792,38 @@ namespace ClevoKeyboardStudio
             _btnSpeedPlus.Visible = showSpeed;
             if (showSpeed)
             {
-                _lblSpeedTitle.Top = ty + 1;
-                _sldSpeed.Top = ty;
-                _lblSpeedVal.Top = ty + 1;
-                _btnSpeedMinus.Top = ty - 1;
-                _btnPauseResume.Top = ty - 1;
-                _btnSpeedPlus.Top = ty - 1;
+                _lblSpeedTitle.Top = ty + 1; _sldSpeed.Top = ty; _lblSpeedVal.Top = ty + 1;
+                _btnSpeedMinus.Top = ty - 1; _btnPauseResume.Top = ty - 1; _btnSpeedPlus.Top = ty - 1;
                 ty += 34;
             }
 
             _lblSmoothTitle.Visible = showSmooth;
             _sldSmooth.Visible = showSmooth;
             _lblSmoothVal.Visible = showSmooth;
-            if (showSmooth)
-            {
-                _lblSmoothTitle.Top = ty + 1;
-                _sldSmooth.Top = ty;
-                _lblSmoothVal.Top = ty + 1;
-                ty += 34;
-            }
+            if (showSmooth) { _lblSmoothTitle.Top = ty + 1; _sldSmooth.Top = ty; _lblSmoothVal.Top = ty + 1; ty += 34; }
 
             _secTune.Location = new Point(0, y);
             _secTune.Height = anyMotion ? (ty + 8) : 82;
             y += _secTune.Height + 12;
 
-            // Section 3: Press Reaction
-            _lblAttackTitle.Visible = pressOn;
-            _sldAttack.Visible = pressOn;
-            _lblAttackVal.Visible = pressOn;
-            _lblDecayTitle.Visible = pressOn;
-            _sldDecay.Visible = pressOn;
-            _lblDecayVal.Visible = pressOn;
+            _lblAttackTitle.Visible = pressOn; _sldAttack.Visible = pressOn; _lblAttackVal.Visible = pressOn;
+            _lblDecayTitle.Visible = pressOn; _sldDecay.Visible = pressOn; _lblDecayVal.Visible = pressOn;
             _tglPressHold.Visible = pressOn;
-            _lblPressColorTitle.Visible = pressOn;
-            _segPressColorMode.Visible = pressOn;
+            _lblPressColorTitle.Visible = pressOn; _segPressColorMode.Visible = pressOn;
             UpdatePressColorUi();
 
             _secPress.Location = new Point(0, y);
             _secPress.Height = pressOn ? 168 : 52;
             y += _secPress.Height + 12;
 
-            // Section 4: Audio Equalizer
-            _segEqPreset.Visible = _overlayAudio;
-            _lblAudioStatus.Visible = _overlayAudio;
-            _lblAudioGainTitle.Visible = _overlayAudio;
-            _sldAudioGain.Visible = _overlayAudio;
-            _lblAudioGainVal.Visible = _overlayAudio;
+            _segEqPreset.Visible = _overlayAudio; _lblAudioStatus.Visible = _overlayAudio;
+            _lblAudioGainTitle.Visible = _overlayAudio; _sldAudioGain.Visible = _overlayAudio; _lblAudioGainVal.Visible = _overlayAudio;
             _eqControl.Visible = _overlayAudio;
 
             _secAudio.Location = new Point(0, y);
             _secAudio.Height = _overlayAudio ? 280 : 52;
             y += _secAudio.Height + 14;
 
-            // Footer
             _footerRow.Location = new Point(0, y);
             y += _footerRow.Height;
 
@@ -854,10 +832,7 @@ namespace ClevoKeyboardStudio
             UpdatePauseButtonUi();
         }
 
-        private bool AnyReactiveOverlay()
-        {
-            return _pressKb || _pressMouse || _overlayAudio;
-        }
+        private bool AnyReactiveOverlay() { return _pressKb || _pressMouse || _overlayAudio; }
 
         private void ApplyFinalColor(Color unscaled)
         {
@@ -872,12 +847,7 @@ namespace ClevoKeyboardStudio
             _activeMode = mode;
             _isPaused = false;
             UpdatePauseButtonUi();
-
-            if (!applyImmediately)
-            {
-                StopEffect();
-                return;
-            }
+            if (!applyImmediately) { StopEffect(); return; }
 
             if (mode == EffectMode.Static)
             {
@@ -889,15 +859,9 @@ namespace ClevoKeyboardStudio
                     _kb.BeginSetAllColor(final, true);
                     UpdateLiveAccentStrip(final);
                 }
-                else
-                {
-                    EnsureTimerState();
-                }
+                else EnsureTimerState();
             }
-            else
-            {
-                EnsureTimerState();
-            }
+            else EnsureTimerState();
         }
 
         private void EnsureTimerState()
@@ -908,7 +872,6 @@ namespace ClevoKeyboardStudio
                 if (_activeMode == EffectMode.Ambilight) _effectTimer.Interval = 90;
                 else if (AnyReactiveOverlay()) _effectTimer.Interval = 33;
                 else _effectTimer.Interval = GetAnimIntervalMs();
-
                 _lastTick = DateTime.UtcNow;
                 _effectTimer.Start();
             }
@@ -925,26 +888,13 @@ namespace ClevoKeyboardStudio
             }
         }
 
-        private void StopEffect()
-        {
-            _effectTimer.Stop();
-            _isPaused = false;
-            UpdatePauseButtonUi();
-        }
+        private void StopEffect() { _effectTimer.Stop(); _isPaused = false; UpdatePauseButtonUi(); }
 
         private void TogglePause()
         {
             if (_activeMode == EffectMode.Static) return;
-            if (_isPaused)
-            {
-                _isPaused = false;
-                EnsureTimerState();
-            }
-            else
-            {
-                _isPaused = true;
-                _effectTimer.Stop();
-            }
+            if (_isPaused) { _isPaused = false; EnsureTimerState(); }
+            else { _isPaused = true; _effectTimer.Stop(); }
             UpdatePauseButtonUi();
         }
 
@@ -953,7 +903,7 @@ namespace ClevoKeyboardStudio
             if (_btnPauseResume == null) return;
             bool isAnim = (_activeMode != EffectMode.Static && _activeMode != EffectMode.Ambilight);
             _btnPauseResume.Enabled = isAnim;
-            _btnPauseResume.Text = _isPaused ? "Пуск" : "Пауза";
+            _btnPauseResume.Text = _isPaused ? Loc.T("Пуск", "Play") : Loc.T("Пауза", "Pause");
             _btnPauseResume.Primary = _isPaused;
             _btnPauseResume.Invalidate();
         }
@@ -968,49 +918,23 @@ namespace ClevoKeyboardStudio
             SaveSettings();
         }
 
-        private int GetAnimIntervalMs()
-        {
-            double t = _smoothPct / 100.0;
-            return (int)Math.Round(100.0 - t * 65.0);
-        }
-
-        private static string FormatSpeed(double pct)
-        {
-            return pct.ToString("0.#", CultureInfo.InvariantCulture) + "%";
-        }
-
-        private static string FormatAttackLabel(int pct)
-        {
-            if (pct <= 1) return "Мгнов.";
-            int ms = (int)Math.Round(pct * 4.5);
-            return ms + " мс";
-        }
-
+        private int GetAnimIntervalMs() { return (int)Math.Round(100.0 - (_smoothPct / 100.0) * 65.0); }
+        private static string FormatSpeed(double pct) { return pct.ToString("0.#", CultureInfo.InvariantCulture) + "%"; }
+        private static string FormatAttackLabel(int pct) { return pct <= 1 ? Loc.T("Мгнов.", "Instant") : ((int)Math.Round(pct * 4.5)) + Loc.T(" мс", " ms"); }
         private static string FormatDecayLabel(int pct)
         {
             int ms = (int)Math.Round(150 + ((pct - 5) / 95.0) * 2250.0);
-            if (ms >= 1000) return (ms / 1000.0).ToString("0.0", CultureInfo.InvariantCulture) + " с";
-            return ms + " мс";
+            return ms >= 1000
+                ? (ms / 1000.0).ToString("0.0", CultureInfo.InvariantCulture) + Loc.T(" с", " s")
+                : ms + Loc.T(" мс", " ms");
         }
 
         private void UpdateAudioStatusText()
         {
             if (_lblAudioStatus == null) return;
-            if (!_overlayAudio)
-            {
-                _lblAudioStatus.Text = "Выключено";
-                _lblAudioStatus.ForeColor = StudioTheme.TextDim;
-            }
-            else if (_audio.IsLoopbackActive)
-            {
-                _lblAudioStatus.Text = "WASAPI FFT · 8 полос";
-                _lblAudioStatus.ForeColor = StudioTheme.Accent;
-            }
-            else
-            {
-                _lblAudioStatus.Text = "Инициализация...";
-                _lblAudioStatus.ForeColor = StudioTheme.TextMuted;
-            }
+            if (!_overlayAudio) { _lblAudioStatus.Text = Loc.T("Выключено", "Off"); _lblAudioStatus.ForeColor = StudioTheme.TextDim; }
+            else if (_audio.IsLoopbackActive) { _lblAudioStatus.Text = Loc.T("WASAPI FFT · 8 полос", "WASAPI FFT · 8 bands"); _lblAudioStatus.ForeColor = StudioTheme.Accent; }
+            else { _lblAudioStatus.Text = Loc.T("Инициализация...", "Initializing..."); _lblAudioStatus.ForeColor = StudioTheme.TextMuted; }
         }
 
         private Color PickNextRandomColor()
@@ -1029,36 +953,20 @@ namespace ClevoKeyboardStudio
 
         private Color GetNextCycleColor()
         {
-            if (_pressColorMode == 1 && _gradientColors.Count > 0)
-                return _gradientColors[_pressColorIndex % _gradientColors.Count];
-            if (_pressColorMode == 2)
-                return _nextRandomColor;
+            if (_pressColorMode == 1 && _gradientColors.Count > 0) return _gradientColors[_pressColorIndex % _gradientColors.Count];
+            if (_pressColorMode == 2) return _nextRandomColor;
             return _staticColor;
         }
 
         private void AdvancePressColor(bool triggerFlash)
         {
-            if (_pressColorMode == 2)
-            {
-                _activePressColor = _nextRandomColor;
-                _nextRandomColor = PickNextRandomColor();
-            }
-            else
-            {
-                int len = Math.Max(1, _gradientColors.Count);
-                _activePressColor = GetNextCycleColor();
-                _pressColorIndex = (_pressColorIndex + 1) % len;
-            }
+            if (_pressColorMode == 2) { _activePressColor = _nextRandomColor; _nextRandomColor = PickNextRandomColor(); }
+            else { int len = Math.Max(1, _gradientColors.Count); _activePressColor = GetNextCycleColor(); _pressColorIndex = (_pressColorIndex + 1) % len; }
             UpdatePressColorUi();
-
             if (triggerFlash)
             {
                 _pressTarget = 1.0;
-                if (_pressAttackPct <= 1)
-                {
-                    _pressLevel = 1.0;
-                    _pressTarget = 0.0;
-                }
+                if (_pressAttackPct <= 1) { _pressLevel = 1.0; _pressTarget = 0.0; }
                 EnsureTimerState();
             }
         }
@@ -1073,17 +981,13 @@ namespace ClevoKeyboardStudio
             _segPressColorMode.Width = cycling ? (InnerW - 224) : (InnerW - 100);
             if (cycling)
             {
-                _btnStepPressColor.Text = (_pressColorMode == 2) ? "Тест" : "Сдвиг";
+                _btnStepPressColor.Text = (_pressColorMode == 2) ? Loc.T("Тест", "Test") : Loc.T("Сдвиг", "Next");
                 _pnlNextPressColor.BackColor = GetNextCycleColor();
                 _btnStepPressColor.Invalidate();
             }
         }
 
-        private void UpdateLiveAccentStrip(Color c)
-        {
-            if (_liveStrip != null && _liveStrip.BackColor != c)
-                _liveStrip.BackColor = c;
-        }
+        private void UpdateLiveAccentStrip(Color c) { if (_liveStrip != null && _liveStrip.BackColor != c) _liveStrip.BackColor = c; }
 
         private Color? OpenLivePicker(Color initial, string hint)
         {
@@ -1096,7 +1000,6 @@ namespace ClevoKeyboardStudio
             }))
             {
                 if (dlg.ShowDialog(this) == DialogResult.OK) return dlg.SelectedColor;
-
                 _staticColor = initial;
                 Color scaledInit = ColorUtils.ApplyMaxBrightness(initial, _maxBrightPct);
                 _kb.BeginSetAllColor(scaledInit, true);
@@ -1119,64 +1022,29 @@ namespace ClevoKeyboardStudio
             {
                 int idx = i;
                 Color c = _gradientColors[idx];
-
-                var chip = new Panel
-                {
-                    Size = new Size(_gradientColors.Count > 1 ? 88 : 68, 26),
-                    Margin = new Padding(0, 2, 6, 0),
-                    BackColor = StudioTheme.ControlBg
-                };
-
-                var btnColor = new StudioButton
-                {
-                    Text = ColorUtils.ToHex(c),
-                    Location = new Point(0, 0),
-                    Size = new Size(_gradientColors.Count > 1 ? 64 : 68, 26),
-                    CustomFill = c,
-                    CornerRadius = 5,
-                    Font = StudioTheme.SmallFont
-                };
+                var chip = new Panel { Size = new Size(_gradientColors.Count > 1 ? 88 : 68, 26), Margin = new Padding(0, 2, 6, 0), BackColor = StudioTheme.ControlBg };
+                var btnColor = new StudioButton { Text = ColorUtils.ToHex(c), Location = new Point(0, 0), Size = new Size(_gradientColors.Count > 1 ? 64 : 68, 26), CustomFill = c, CornerRadius = 5, Font = StudioTheme.SmallFont };
                 btnColor.Click += (s, e) =>
                 {
                     bool wasRunning = _effectTimer.Enabled;
                     _effectTimer.Stop();
-                    Color? picked = OpenLivePicker(_gradientColors[idx], "Цвет " + (idx + 1));
-                    if (picked.HasValue)
-                    {
-                        _gradientColors[idx] = picked.Value;
-                        RebuildColorChips();
-                        UpdatePressColorUi();
-                    }
+                    Color? picked = OpenLivePicker(_gradientColors[idx], Loc.T("Цвет ", "Color ") + (idx + 1));
+                    if (picked.HasValue) { _gradientColors[idx] = picked.Value; RebuildColorChips(); UpdatePressColorUi(); }
                     if (wasRunning) EnsureTimerState();
                 };
                 chip.Controls.Add(btnColor);
 
                 if (_gradientColors.Count > 1)
                 {
-                    var btnRem = new StudioButton
-                    {
-                        Text = "×",
-                        Location = new Point(64, 0),
-                        Size = new Size(24, 26),
-                        Subtle = true,
-                        CornerRadius = 4,
-                        Font = StudioTheme.BodySemiFont
-                    };
+                    var btnRem = new StudioButton { Text = "×", Location = new Point(64, 0), Size = new Size(24, 26), Subtle = true, CornerRadius = 4, Font = StudioTheme.BodySemiFont };
                     btnRem.Click += (s, e) =>
                     {
-                        if (_gradientColors.Count > 1)
-                        {
-                            _gradientColors.RemoveAt(idx);
-                            RebuildColorChips();
-                            UpdatePressColorUi();
-                        }
+                        if (_gradientColors.Count > 1) { _gradientColors.RemoveAt(idx); RebuildColorChips(); UpdatePressColorUi(); }
                     };
                     chip.Controls.Add(btnRem);
                 }
-
                 _flpColors.Controls.Add(chip);
             }
-
             _btnAddColor.Enabled = (_gradientColors.Count < MaxGradientColors);
             _flpColors.ResumeLayout();
         }
@@ -1195,51 +1063,33 @@ namespace ClevoKeyboardStudio
             {
                 switch (_activeMode)
                 {
-                    case EffectMode.Static:
-                        baseColor = _staticColor;
-                        break;
-
-                    case EffectMode.Rainbow:
-                        baseColor = ColorUtils.HsvToColor(_phase * 360.0, 1.0, 1.0);
-                        break;
-
-                    case EffectMode.Gradient:
-                        baseColor = ColorUtils.SampleGradientList(_gradientColors, _phase);
-                        break;
-
+                    case EffectMode.Static: baseColor = _staticColor; break;
+                    case EffectMode.Rainbow: baseColor = ColorUtils.HsvToColor(_phase * 360.0, 1.0, 1.0); break;
+                    case EffectMode.Gradient: baseColor = ColorUtils.SampleGradientList(_gradientColors, _phase); break;
                     case EffectMode.Breathing:
                     {
                         double minF = _minBrightPct / 100.0;
-                        double rawWave = 0.5 - 0.5 * Math.Cos(_phase * 2.0 * Math.PI);
-                        double wave = minF + (1.0 - minF) * rawWave;
+                        double wave = minF + (1.0 - minF) * (0.5 - 0.5 * Math.Cos(_phase * 2.0 * Math.PI));
                         Color col = _gradientColors.Count > 1
                             ? ColorUtils.SampleGradientList(_gradientColors, ((now - DateTime.Today).TotalSeconds * (0.05 + speedFactor * 0.25)) % 1.0)
                             : _staticColor;
-                        baseColor = Color.FromArgb(
-                            (int)Math.Round(col.R * wave),
-                            (int)Math.Round(col.G * wave),
-                            (int)Math.Round(col.B * wave));
+                        baseColor = Color.FromArgb((int)Math.Round(col.R * wave), (int)Math.Round(col.G * wave), (int)Math.Round(col.B * wave));
                         break;
                     }
-
                     case EffectMode.Ambilight:
                     {
                         Color dom = SampleScreenDominant();
                         double alpha = 1.0 - (_smoothPct / 100.0) * 0.92;
-                        _ambiR = _ambiR + (dom.R - _ambiR) * alpha;
-                        _ambiG = _ambiG + (dom.G - _ambiG) * alpha;
-                        _ambiB = _ambiB + (dom.B - _ambiB) * alpha;
-                        baseColor = ColorUtils.ApplyMinBrightness(Color.FromArgb(
-                            ColorUtils.ClampByte(_ambiR),
-                            ColorUtils.ClampByte(_ambiG),
-                            ColorUtils.ClampByte(_ambiB)), _minBrightPct);
+                        _ambiR += (dom.R - _ambiR) * alpha;
+                        _ambiG += (dom.G - _ambiG) * alpha;
+                        _ambiB += (dom.B - _ambiB) * alpha;
+                        baseColor = ColorUtils.ApplyMinBrightness(Color.FromArgb(ColorUtils.ClampByte(_ambiR), ColorUtils.ClampByte(_ambiG), ColorUtils.ClampByte(_ambiB)), _minBrightPct);
                         break;
                     }
                 }
             }
 
             Color outColor = baseColor;
-
             if (AnyReactiveOverlay())
             {
                 if (_pressKb || _pressMouse)
@@ -1251,25 +1101,12 @@ namespace ClevoKeyboardStudio
 
                     if (triggered)
                     {
-                        if (_pressColorMode == 1 || _pressColorMode == 2)
-                            AdvancePressColor(triggerFlash: false);
-                        else
-                            _activePressColor = baseColor;
-
+                        if (_pressColorMode == 1 || _pressColorMode == 2) AdvancePressColor(triggerFlash: false);
+                        else _activePressColor = baseColor;
                         _pressTarget = 1.0;
-                        if (_pressAttackPct <= 1)
-                        {
-                            _pressLevel = 1.0;
-                            _pressTarget = held ? 1.0 : 0.0;
-                        }
+                        if (_pressAttackPct <= 1) { _pressLevel = 1.0; _pressTarget = held ? 1.0 : 0.0; }
                     }
-
-                    if (held)
-                    {
-                        // Keep color lit while key/button is held down
-                        _pressTarget = 1.0;
-                        if (_pressAttackPct <= 1) _pressLevel = 1.0;
-                    }
+                    if (held) { _pressTarget = 1.0; if (_pressAttackPct <= 1) _pressLevel = 1.0; }
 
                     if (_pressTarget > _pressLevel)
                     {
@@ -1284,55 +1121,30 @@ namespace ClevoKeyboardStudio
                         _pressLevel = Math.Max(0.0, _pressLevel - dt / decaySec);
                     }
                 }
-                else
-                {
-                    _pressLevel = 0.0;
-                    _pressTarget = 0.0;
-                }
+                else { _pressLevel = 0.0; _pressTarget = 0.0; }
 
                 if (_overlayAudio)
                 {
                     float weighted = _audio.ReadWeightedLevel(_eqControl.Weights, _eqBandsLive);
                     _eqControl.SetSpectrum(_eqBandsLive);
                     UpdateAudioStatusText();
-
                     double target = Math.Min(1.0, weighted * (_audioGainPct / 100.0));
                     if (target > _audioLevel) _audioLevel += (target - _audioLevel) * 0.68;
                     else _audioLevel = Math.Max(0.0, _audioLevel - dt * 2.6);
                 }
-                else
-                {
-                    _audioLevel = 0.0;
-                }
+                else _audioLevel = 0.0;
 
-                // Keep backlight off when no press/audio trigger is active;
-                // once triggered, baseColor already respects _minBrightPct.
                 double baseMult = _overlayAudio ? _audioLevel : 0.0;
-                Color audioCol = Color.FromArgb(
-                    ColorUtils.ClampByte(baseColor.R * baseMult),
-                    ColorUtils.ClampByte(baseColor.G * baseMult),
-                    ColorUtils.ClampByte(baseColor.B * baseMult));
-
+                Color audioCol = Color.FromArgb(ColorUtils.ClampByte(baseColor.R * baseMult), ColorUtils.ClampByte(baseColor.G * baseMult), ColorUtils.ClampByte(baseColor.B * baseMult));
                 Color pressSrc = (_pressColorMode == 1 || _pressColorMode == 2) ? _activePressColor : baseColor;
-                Color pressCol = Color.FromArgb(
-                    ColorUtils.ClampByte(pressSrc.R * _pressLevel),
-                    ColorUtils.ClampByte(pressSrc.G * _pressLevel),
-                    ColorUtils.ClampByte(pressSrc.B * _pressLevel));
+                Color pressCol = Color.FromArgb(ColorUtils.ClampByte(pressSrc.R * _pressLevel), ColorUtils.ClampByte(pressSrc.G * _pressLevel), ColorUtils.ClampByte(pressSrc.B * _pressLevel));
 
                 if (_pressColorMode == 1 || _pressColorMode == 2)
-                {
-                    outColor = Color.FromArgb(
-                        Math.Max(audioCol.R, pressCol.R),
-                        Math.Max(audioCol.G, pressCol.G),
-                        Math.Max(audioCol.B, pressCol.B));
-                }
+                    outColor = Color.FromArgb(Math.Max(audioCol.R, pressCol.R), Math.Max(audioCol.G, pressCol.G), Math.Max(audioCol.B, pressCol.B));
                 else
                 {
                     double mult = Math.Max(_pressLevel, baseMult);
-                    outColor = Color.FromArgb(
-                        ColorUtils.ClampByte(baseColor.R * mult),
-                        ColorUtils.ClampByte(baseColor.G * mult),
-                        ColorUtils.ClampByte(baseColor.B * mult));
+                    outColor = Color.FromArgb(ColorUtils.ClampByte(baseColor.R * mult), ColorUtils.ClampByte(baseColor.G * mult), ColorUtils.ClampByte(baseColor.B * mult));
                 }
             }
 
@@ -1346,7 +1158,6 @@ namespace ClevoKeyboardStudio
                 Rectangle bounds = Screen.PrimaryScreen.Bounds;
                 int sw = 32, sh = 18;
                 if (_ambiSmall == null) _ambiSmall = new Bitmap(sw, sh, PixelFormat.Format24bppRgb);
-
                 IntPtr screenDc = ScreenNative.GetDC(IntPtr.Zero);
                 try
                 {
@@ -1356,21 +1167,14 @@ namespace ClevoKeyboardStudio
                         try
                         {
                             ScreenNative.SetStretchBltMode(dstDc, ScreenNative.COLORONCOLOR);
-                            ScreenNative.StretchBlt(
-                                dstDc, 0, 0, sw, sh,
-                                screenDc, bounds.Left, bounds.Top, bounds.Width, bounds.Height,
-                                ScreenNative.SRCCOPY);
+                            ScreenNative.StretchBlt(dstDc, 0, 0, sw, sh, screenDc, bounds.Left, bounds.Top, bounds.Width, bounds.Height, ScreenNative.SRCCOPY);
                         }
                         finally { g.ReleaseHdc(dstDc); }
                     }
                 }
                 finally { ScreenNative.ReleaseDC(IntPtr.Zero, screenDc); }
 
-                Array.Clear(_histCount, 0, 4096);
-                Array.Clear(_histSumR, 0, 4096);
-                Array.Clear(_histSumG, 0, 4096);
-                Array.Clear(_histSumB, 0, 4096);
-
+                Array.Clear(_histCount, 0, 4096); Array.Clear(_histSumR, 0, 4096); Array.Clear(_histSumG, 0, 4096); Array.Clear(_histSumB, 0, 4096);
                 var bd = _ambiSmall.LockBits(new Rectangle(0, 0, sw, sh), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
                 int bestIdx = 0, bestCount = 0;
                 try
@@ -1383,29 +1187,50 @@ namespace ClevoKeyboardStudio
                         for (int x = 0; x < sw; x++)
                         {
                             int idx = row + x * 3;
-                            int b = _ambiPixelBuf[idx];
-                            int g = _ambiPixelBuf[idx + 1];
-                            int r = _ambiPixelBuf[idx + 2];
+                            int b = _ambiPixelBuf[idx], g = _ambiPixelBuf[idx + 1], r = _ambiPixelBuf[idx + 2];
                             int bin = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
                             int c = ++_histCount[bin];
-                            _histSumR[bin] += r;
-                            _histSumG[bin] += g;
-                            _histSumB[bin] += b;
+                            _histSumR[bin] += r; _histSumG[bin] += g; _histSumB[bin] += b;
                             if (c > bestCount) { bestCount = c; bestIdx = bin; }
                         }
                     }
                 }
                 finally { _ambiSmall.UnlockBits(bd); }
-
                 if (bestCount <= 0) return _staticColor;
-                return Color.FromArgb(
-                    _histSumR[bestIdx] / bestCount,
-                    _histSumG[bestIdx] / bestCount,
-                    _histSumB[bestIdx] / bestCount);
+                return Color.FromArgb(_histSumR[bestIdx] / bestCount, _histSumG[bestIdx] / bestCount, _histSumB[bestIdx] / bestCount);
             }
-            catch
+            catch { return Color.FromArgb(ColorUtils.ClampByte(_ambiR), ColorUtils.ClampByte(_ambiG), ColorUtils.ClampByte(_ambiB)); }
+        }
+
+        private static string ResolveSettingsPath(string appFolderName)
+        {
+            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), appFolderName);
+            string target = Path.Combine(dir, "settings.ini");
+            try
             {
-                return Color.FromArgb(ColorUtils.ClampByte(_ambiR), ColorUtils.ClampByte(_ambiG), ColorUtils.ClampByte(_ambiB));
+                Directory.CreateDirectory(dir);
+                string legacy = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.ini");
+                if (!File.Exists(target) && File.Exists(legacy)) File.Copy(legacy, target, false);
+            }
+            catch { }
+            return target;
+        }
+
+        private void OpenSettingsFolder()
+        {
+            try
+            {
+                string dir = Path.GetDirectoryName(_settingsPath);
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                    if (File.Exists(_settingsPath)) System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + _settingsPath + "\"");
+                    else System.Diagnostics.Process.Start("explorer.exe", "\"" + dir + "\"");
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, Loc.T("Файл настроек:\n", "Settings file:\n") + _settingsPath + "\n\n" + ex.Message, Loc.T("Настройки", "Settings"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
         }
 
@@ -1422,78 +1247,28 @@ namespace ClevoKeyboardStudio
                     string v = line.Substring(eq + 1).Trim();
                     int iv;
                     double dv;
-                    if (k == "FineSpeed" && double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out dv))
+                    if (k == "Lang") Loc.IsEn = string.Equals(v, "en", StringComparison.OrdinalIgnoreCase);
+                    else if (k == "FineSpeed" && double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out dv))
                         _fineSpeedPct = Math.Max(1.0, Math.Min(100.0, dv));
-                    else if (k == "SmoothPct" && int.TryParse(v, out iv))
-                        _smoothPct = Math.Max(0, Math.Min(100, iv));
-                    else if (k == "MaxBrightPct" && int.TryParse(v, out iv))
-                        _maxBrightPct = Math.Max(10, Math.Min(100, iv));
-                    else if (k == "MinBrightPct" && int.TryParse(v, out iv))
-                        _minBrightPct = Math.Max(0, Math.Min(100, iv));
-                    else if (k == "AudioGainPct" && int.TryParse(v, out iv))
-                        _audioGainPct = Math.Max(100, Math.Min(400, iv));
-                    else if (k == "PressKb" && int.TryParse(v, out iv))
-                        _pressKb = (iv != 0);
-                    else if (k == "PressMouse" && int.TryParse(v, out iv))
-                        _pressMouse = (iv != 0);
-                    else if (k == "PressHold" && int.TryParse(v, out iv))
-                        _pressHold = (iv != 0);
-                    else if (k == "PressAttackPct" && int.TryParse(v, out iv))
-                        _pressAttackPct = Math.Max(0, Math.Min(100, iv));
-                    else if (k == "PressDecayPct" && int.TryParse(v, out iv))
-                        _pressDecayPct = Math.Max(5, Math.Min(100, iv));
-                    else if (k == "PressColorMode" && int.TryParse(v, out iv))
-                        _pressColorMode = Math.Max(0, Math.Min(2, iv));
+                    else if (k == "SmoothPct" && int.TryParse(v, out iv)) _smoothPct = Math.Max(0, Math.Min(100, iv));
+                    else if (k == "MaxBrightPct" && int.TryParse(v, out iv)) _maxBrightPct = Math.Max(10, Math.Min(100, iv));
+                    else if (k == "MinBrightPct" && int.TryParse(v, out iv)) _minBrightPct = Math.Max(0, Math.Min(100, iv));
+                    else if (k == "AudioGainPct" && int.TryParse(v, out iv)) _audioGainPct = Math.Max(100, Math.Min(400, iv));
+                    else if (k == "PressKb" && int.TryParse(v, out iv)) _pressKb = (iv != 0);
+                    else if (k == "PressMouse" && int.TryParse(v, out iv)) _pressMouse = (iv != 0);
+                    else if (k == "PressHold" && int.TryParse(v, out iv)) _pressHold = (iv != 0);
+                    else if (k == "PressAttackPct" && int.TryParse(v, out iv)) _pressAttackPct = Math.Max(0, Math.Min(100, iv));
+                    else if (k == "PressDecayPct" && int.TryParse(v, out iv)) _pressDecayPct = Math.Max(5, Math.Min(100, iv));
+                    else if (k == "PressColorMode" && int.TryParse(v, out iv)) _pressColorMode = Math.Max(0, Math.Min(2, iv));
                     else if (k == "EqBands")
                     {
                         string[] parts = v.Split(',');
                         for (int i = 0; i < _eqWeightsLoaded.Length && i < parts.Length; i++)
-                        {
-                            if (int.TryParse(parts[i], out iv))
-                                _eqWeightsLoaded[i] = Math.Max(0f, Math.Min(2.0f, iv / 100.0f));
-                        }
+                            if (int.TryParse(parts[i], out iv)) _eqWeightsLoaded[i] = Math.Max(0f, Math.Min(2.0f, iv / 100.0f));
                     }
                 }
             }
             catch { }
-        }
-
-        private static string ResolveSettingsPath(string appFolderName)
-        {
-            string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-            string dir = Path.Combine(appData, appFolderName);
-            string target = Path.Combine(dir, "settings.ini");
-            try
-            {
-                Directory.CreateDirectory(dir);
-                string legacy = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.ini");
-                if (!File.Exists(target) && File.Exists(legacy))
-                {
-                    File.Copy(legacy, target, false);
-                }
-            }
-            catch { }
-            return target;
-        }
-
-        private void OpenSettingsFolder()
-        {
-            try
-            {
-                string dir = Path.GetDirectoryName(_settingsPath);
-                if (!string.IsNullOrEmpty(dir))
-                {
-                    Directory.CreateDirectory(dir);
-                    if (File.Exists(_settingsPath))
-                        System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + _settingsPath + "\"");
-                    else
-                        System.Diagnostics.Process.Start("explorer.exe", "\"" + dir + "\"");
-                }
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(this, "Файл настроек:\n" + _settingsPath + "\n\n" + ex.Message, "Настройки", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            }
         }
 
         private void SaveSettings()
@@ -1511,6 +1286,7 @@ namespace ClevoKeyboardStudio
 
                 File.WriteAllLines(_settingsPath, new[]
                 {
+                    "Lang=" + (Loc.IsEn ? "en" : "ru"),
                     "FineSpeed=" + _fineSpeedPct.ToString("0.#", CultureInfo.InvariantCulture),
                     "SmoothPct=" + _smoothPct,
                     "MaxBrightPct=" + _maxBrightPct,
@@ -1528,12 +1304,7 @@ namespace ClevoKeyboardStudio
             catch { }
         }
 
-        private void ShowFromTray()
-        {
-            Show();
-            WindowState = FormWindowState.Normal;
-            Activate();
-        }
+        private void ShowFromTray() { Show(); WindowState = FormWindowState.Normal; Activate(); }
 
         protected override void OnResize(EventArgs e)
         {
@@ -1548,11 +1319,8 @@ namespace ClevoKeyboardStudio
             SaveSettings();
             if (_tglRestoreOnExit != null && _tglRestoreOnExit.Checked) _kb.RestoreInitial();
             _kb.Dispose();
-            if (_trayIcon != null)
-            {
-                _trayIcon.Visible = false;
-                _trayIcon.Dispose();
-            }
+            _toolTip.Dispose();
+            if (_trayIcon != null) { _trayIcon.Visible = false; _trayIcon.Dispose(); }
             if (_ambiSmall != null) _ambiSmall.Dispose();
             base.OnFormClosing(e);
         }
