@@ -8,7 +8,7 @@ Written in pure C# (WinForms, x64) with **zero third-party libraries, drivers, o
 
 > **Download:** [Download ClevoKeyboardStudio.exe (Releases)](https://github.com/AkiruLs/ClevoKeyboardStudio/releases/latest) — portable, no installer required.
 
-![Clevo Keyboard Studio — compact main window](docs/screenshots/01_main.png)
+![Clevo Keyboard Studio — compact main window](docs/screenshots/en/01_main.png)
 
 ## Features
 
@@ -36,13 +36,13 @@ Written in pure C# (WinForms, x64) with **zero third-party libraries, drivers, o
   - Interactive studio equalizer curve with segmented LED spectrum bars, peak-hold caps, and presets (`Flat`, `Bass`, `Vocal`, `Treble`). Double-click or right-click any band to reset it to `1×`.
 - **Settings & tray**: minimizes to the system tray when effects are active; saves settings to `%APPDATA%\ClevoKeyboardStudio\settings.ini` (click **Settings folder** in the header to open it directly).
 
-![Active Screen mode, key-press hold reaction, and studio audio equalizer](docs/screenshots/02_active_eq.png)
+![Active Screen mode, key-press hold reaction, and studio audio equalizer](docs/screenshots/en/02_active_eq.png)
 
 ## Live Color Picker
 
 Color preview is dispatched on a background coalescing thread (`BeginSetAllColor`), so dragging across the palette stays smooth.
 
-![Color picker](docs/screenshots/03_color_picker.png)
+![Color picker](docs/screenshots/en/03_color_picker.png)
 
 ## Requirements
 
