@@ -46,9 +46,12 @@
 - Windows 10 / 11 (x64)
 - Установленный официальный пакет **Control Center** (нужна библиотека `InsydeDCHU.dll` и системный драйвер `AcpiBridge.sys`; сам Control Center **не обязан** быть запущен в фоне).
   - Программа **автоматически ищет** `InsydeDCHU.dll` рядом с `.exe`, в `Program Files (x86)\ControlCenter`, `Program Files\ControlCenter`, папках `ControlCenter3.0` / `OEM` / `Clevo` и системных каталогах Windows.
-  - Где скачать официальный Control Center:
-    - Со страницы драйверов вашей модели ноутбука (например, [ARDOR GAMING](https://ardor-gaming.com) / карточка модели на [DNS](https://www.dns-shop.ru) — там обычно лежит полный пакет с `InsydeDCHU.dll` и драйвером `AcpiBridge.sys`).
-    - [Control Center 3.0 в Microsoft Store (CLEVO CO.)](https://www.microsoft.com/store/apps/9NBLGGH4Q652) *(обратите внимание: UWP-пакет из Store на некоторых моделях требует отдельно установленного драйвера/пакета `AcpiBridge` и `InsydeDCHU.dll` от производителя ноутбука).*
+  - **Где скачать официальный Control Center** (нужен полный пакет с `InsydeDCHU.dll` и драйвером `AcpiBridge.sys`):
+    - **CLEVO (официальный портал загрузок):** [clevo.com.tw/e-service/download/default.asp](https://www.clevo.com.tw/e-service/download/default.asp) — выберите серию вашего шасси (например, `NP5x`/`NP7x`) и скачайте пакет `Control Center` из раздела утилит.
+    - **Dream Machines (совместимые платформы Clevo):** [dreammachines.eu/en/drivers](https://dreammachines.eu/en/drivers) или [dreammachines.pl/en/drivers](https://dreammachines.pl/en/drivers) — выберите аналогичную серию ноутбука.
+    - **ARDOR GAMING / DNS:** прямые архивы `Control Center 6.x` привязаны к конкретной модели — найдите свою модель в разделе «Документация и ПО» на сайте ARDOR GAMING или в блоке «Инструкции и файлы / Драйверы» карточки товара на DNS.
+    - **Microsoft Store:** можно найти официальное приложение **Control Center 3.0** (`CLEVO CO.`) прямо через поиск внутри Microsoft Store *(на некоторых моделях UWP-версия из Store требует отдельно установленных `AcpiBridge` и `InsydeDCHU.dll` из пакета производителя)*.
+  - **Open-source альтернатива всему Control Center** (отдельный проект, не входит в комплект): [custom-clevo-laptop-controller-windows-app](https://github.com/farukborann/custom-clevo-laptop-controller-windows-app) — сторонний контроллер вентиляторов, режимов питания и подсветки для Clevo.
 - Проверено на ноутбуке **ARDOR GAMING NP5x_60_7x_RNx1** (Clevo `KbType = 6`, Control Center v6.069)
 
 ## Сборка из исходников
