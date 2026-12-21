@@ -19,21 +19,21 @@ Written in pure C# (WinForms, x64) with **zero third-party libraries, drivers, o
   - **Rainbow** — continuous hue cycle across the full spectrum.
   - **Gradient** — customizable palette up to 16 colors (add/remove swatches in one click).
   - **Breathing** — soft pulse using a single color or your full palette.
-  - **Screen (Ambilight)** — samples the dominant screen color using GDI `StretchBlt` into `32×18` with low CPU usage.
+  - **Screen (Ambilight)** — captures screen color using fast GDI `StretchBlt` into `32×18`. Choose **Dominant** (most frequent color) or **Average** (overall color), and pick the capture area: **Full screen**, **Bottom** (lower third right above the keyboard), or a custom drag-to-select **Region**.
 - **Brightness & motion**:
   - **Level** — 5 hardware brightness steps from Control Center.
   - **Max brightness (`10%–100%`)** — always available; smoothly caps output brightness in every mode.
-  - **Min brightness (`0%–100%`)** — shown for `Screen` and `Breathing`. When key-press or audio reaction is enabled, the keyboard stays off while idle and respects the minimum threshold once triggered.
+  - **Min brightness (`0%–100%`)** — shown for `Screen` and `Breathing` (and separate **Min brightness** sliders are available inside **Key & click reaction** and **Audio equalizer** so idle backlight can stay off at `0%` or glow softly).
   - **Speed** (`1%–100%`, fine `−0.5` / `+0.5` steps, `Pause / Play`) — shown for animated modes (`Rainbow`, `Gradient`, `Breathing`).
   - **Smoothness** (`0%–100%`) — controls interpolation/smoothing in every non-static mode.
 - **Key & click reaction (overlay on any mode)**:
   - Separate toggles for **Keyboard** keys and **Mouse** buttons (`GetAsyncKeyState`, no global hooks).
-  - Independent **Attack** (`Instant–450 ms`) and **Decay** (`150 ms–2.4 s`) sliders.
+  - Independent **Attack** (`Instant–450 ms`), **Decay** (`150 ms–2.4 s`), and **Min brightness** (`0%–100%`) sliders.
   - **Stay lit while key is held** — keeps the flash lit until the key/button is released.
   - Flash color options: **Mode color**, **Custom** (cycles through your palette), or **Random** (vivid non-repeating hues).
 - **Audio equalizer (WASAPI Loopback FFT)**:
   - Captures system audio directly via Windows WASAPI Loopback across 8 logarithmic bands (`60, 150, 350, 750, 1.5k, 3k, 6k, 12k` Hz).
-  - Interactive studio equalizer curve with segmented LED spectrum bars, peak-hold caps, and presets (`Flat`, `Bass`, `Vocal`, `Treble`). Double-click or right-click any band to reset it to `1×`.
+  - Interactive studio equalizer curve with segmented LED spectrum bars, peak-hold caps, **Sensitivity**, **Min brightness**, and presets (`Flat`, `Bass`, `Vocal`, `Treble`). Double-click or right-click any band to reset it to `1×`.
 - **Settings & tray**: minimizes to the system tray when effects are active; saves settings to `%APPDATA%\ClevoKeyboardStudio\settings.ini` (click **Settings folder** in the header to open it directly).
 
 ![Active Screen mode, key-press hold reaction, and studio audio equalizer](docs/screenshots/en/02_active_eq.png)

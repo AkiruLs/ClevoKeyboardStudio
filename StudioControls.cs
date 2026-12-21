@@ -1196,4 +1196,186 @@ namespace ClevoKeyboardStudio
             base.OnFormClosing(e);
         }
     }
+
+    internal sealed class ScreenRegionSelectorForm : Form
+    {
+        private readonly Rectangle _screenBounds;
+        private readonly Bitmap _snapshot;
+        private readonly RectangleF _initialNorm;
+        private bool _dragging = false;
+        private Point _startPt;
+        private Rectangle _selRect = Rectangle.Empty;
+
+        public RectangleF SelectedNormalized { get; private set; }
+
+        public ScreenRegionSelectorForm(RectangleF currentNorm)
+        {
+            _screenBounds = Screen.PrimaryScreen.Bounds;
+            _initialNorm = currentNorm;
+            SelectedNormalized = currentNorm;
+
+            // Capture crisp backdrop once so the selection area shines clearly while surrounding screen dims
+            _snapshot = new Bitmap(_screenBounds.Width, _screenBounds.Height, PixelFormat.Format24bppRgb);
+            using (var g = Graphics.FromImage(_snapshot))
+            {
+                g.CopyFromScreen(_screenBounds.Left, _screenBounds.Top, 0, 0, _screenBounds.Size, CopyPixelOperation.SourceCopy);
+            }
+
+            if (currentNorm.Width > 0.01f && currentNorm.Height > 0.01f)
+            {
+                _selRect = new Rectangle(
+                    (int)Math.Round(currentNorm.X * _screenBounds.Width),
+                    (int)Math.Round(currentNorm.Y * _screenBounds.Height),
+                    (int)Math.Round(currentNorm.Width * _screenBounds.Width),
+                    (int)Math.Round(currentNorm.Height * _screenBounds.Height));
+            }
+
+            FormBorderStyle = FormBorderStyle.None;
+            StartPosition = FormStartPosition.Manual;
+            Bounds = _screenBounds;
+            TopMost = true;
+            ShowInTaskbar = false;
+            KeyPreview = true;
+            DoubleBuffered = true;
+            Cursor = Cursors.Cross;
+        }
+
+        private Rectangle MakeRect(Point a, Point b)
+        {
+            int x1 = Math.Max(0, Math.Min(_screenBounds.Width, Math.Min(a.X, b.X)));
+            int y1 = Math.Max(0, Math.Min(_screenBounds.Height, Math.Min(a.Y, b.Y)));
+            int x2 = Math.Max(0, Math.Min(_screenBounds.Width, Math.Max(a.X, b.X)));
+            int y2 = Math.Max(0, Math.Min(_screenBounds.Height, Math.Max(a.Y, b.Y)));
+            return new Rectangle(x1, y1, x2 - x1, y2 - y1);
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Right)
+            {
+                DialogResult = DialogResult.Cancel;
+                Close();
+                return;
+            }
+            if (e.Button == MouseButtons.Left)
+            {
+                _dragging = true;
+                _startPt = e.Location;
+                _selRect = new Rectangle(e.X, e.Y, 0, 0);
+                Invalidate();
+            }
+            base.OnMouseDown(e);
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            if (_dragging)
+            {
+                _selRect = MakeRect(_startPt, e.Location);
+                Invalidate();
+            }
+            base.OnMouseMove(e);
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            if (_dragging && e.Button == MouseButtons.Left)
+            {
+                _dragging = false;
+                _selRect = MakeRect(_startPt, e.Location);
+                if (_selRect.Width >= 16 && _selRect.Height >= 16)
+                {
+                    SelectedNormalized = new RectangleF(
+                        _selRect.X / (float)_screenBounds.Width,
+                        _selRect.Y / (float)_screenBounds.Height,
+                        _selRect.Width / (float)_screenBounds.Width,
+                        _selRect.Height / (float)_screenBounds.Height);
+                    DialogResult = DialogResult.OK;
+                    Close();
+                }
+                else
+                {
+                    Invalidate();
+                }
+            }
+            base.OnMouseUp(e);
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Escape)
+            {
+                DialogResult = DialogResult.Cancel;
+                Close();
+                return;
+            }
+            if (e.KeyCode == Keys.Enter && _selRect.Width >= 16 && _selRect.Height >= 16)
+            {
+                SelectedNormalized = new RectangleF(
+                    _selRect.X / (float)_screenBounds.Width,
+                    _selRect.Y / (float)_screenBounds.Height,
+                    _selRect.Width / (float)_screenBounds.Width,
+                    _selRect.Height / (float)_screenBounds.Height);
+                DialogResult = DialogResult.OK;
+                Close();
+                return;
+            }
+            base.OnKeyDown(e);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.DrawImageUnscaled(_snapshot, 0, 0);
+
+            using (var dim = new SolidBrush(Color.FromArgb(148, 10, 12, 16)))
+                g.FillRectangle(dim, ClientRectangle);
+
+            if (_selRect.Width > 0 && _selRect.Height > 0)
+            {
+                // Draw clear un-dimmed snapshot inside selected region
+                g.DrawImage(_snapshot, _selRect, _selRect, GraphicsUnit.Pixel);
+
+                using (var border = new Pen(StudioTheme.Accent, 2f))
+                {
+                    if (!_dragging) border.DashStyle = DashStyle.Dash;
+                    g.DrawRectangle(border, _selRect);
+                }
+
+                // Size badge above/inside selection
+                string sizeTxt = _selRect.Width + " × " + _selRect.Height + " px";
+                int bw = 112, bh = 24;
+                int bx = Math.Max(8, Math.Min(Width - bw - 8, _selRect.X));
+                int by = _selRect.Y > bh + 12 ? (_selRect.Y - bh - 6) : (_selRect.Y + 8);
+                using (GraphicsPath bp = StudioTheme.RoundRect(new RectangleF(bx, by, bw, bh), 5f))
+                using (var bb = new SolidBrush(Color.FromArgb(230, 14, 17, 23)))
+                using (var bpen = new Pen(StudioTheme.Accent, 1f))
+                {
+                    g.FillPath(bb, bp);
+                    g.DrawPath(bpen, bp);
+                }
+                TextRenderer.DrawText(g, sizeTxt, StudioTheme.SmallFont, new Rectangle(bx, by, bw, bh), Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            }
+
+            // Clean top hint pill
+            string hint = Loc.T("Выделите область экрана мышью  ·  Esc или ПКМ — отмена", "Drag to select screen region  ·  Esc or Right-click to cancel");
+            int hw = 430, hh = 34;
+            int hx = (Width - hw) / 2, hy = 24;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (GraphicsPath hp = StudioTheme.RoundRect(new RectangleF(hx, hy, hw, hh), 8f))
+            using (var hb = new SolidBrush(Color.FromArgb(230, 16, 19, 25)))
+            using (var hpen = new Pen(StudioTheme.HairlineStrong, 1f))
+            {
+                g.FillPath(hb, hp);
+                g.DrawPath(hpen, hp);
+            }
+            TextRenderer.DrawText(g, hint, StudioTheme.BodyFont, new Rectangle(hx, hy, hw, hh), StudioTheme.TextPrimary, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && _snapshot != null) _snapshot.Dispose();
+            base.Dispose(disposing);
+        }
+    }
 }
