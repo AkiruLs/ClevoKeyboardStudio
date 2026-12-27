@@ -1,12 +1,32 @@
-# Clevo Keyboard Studio
+<div align="center">
+  <p>
+    <img src="docs/icon.png" alt="Clevo Keyboard Studio" width="144" />
+  </p>
+  <h1>Clevo Keyboard Studio</h1>
+  <p>
+    <a href="README.md">English</a> |
+    <strong>Русский</strong>
+  </p>
+  <p>
+    <a href="https://github.com/AkiruLs/ClevoKeyboardStudio/releases/latest"><img src="https://img.shields.io/github/v/release/AkiruLs/ClevoKeyboardStudio" alt="Последний релиз" /></a>
+    <a href="https://github.com/AkiruLs/ClevoKeyboardStudio/releases"><img src="https://img.shields.io/github/downloads/AkiruLs/ClevoKeyboardStudio/total" alt="Загрузки" /></a>
+    <a href="https://github.com/AkiruLs/ClevoKeyboardStudio/blob/main/LICENSE"><img src="https://img.shields.io/github/license/AkiruLs/ClevoKeyboardStudio" alt="Лицензия" /></a>
+    <a href="https://github.com/AkiruLs/ClevoKeyboardStudio"><img src="https://img.shields.io/github/languages/code-size/AkiruLs/ClevoKeyboardStudio" alt="Размер кода" /></a>
+    <img src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D6" alt="Windows 10/11 x64" />
+  </p>
+</div>
 
-[English](README.md) | **Русский**
+---
 
 Лёгкая утилита для Windows для управления однозонной RGB-подсветкой клавиатуры ноутбуков на платформе **Clevo** (через штатную библиотеку `InsydeDCHU.dll` из пакета Control Center).
 
 Написана на чистом C# (WinForms, x64) **без сторонних библиотек, драйверов и NuGet-пакетов**. Не перезаписывает настройки BIOS/EC, не требует прав администратора, поставляется одним портативным `.exe`-файлом (~205 КБ) и по умолчанию возвращает исходный цвет при выходе.
 
-> **Скачать готовый файл:** [Скачать ClevoKeyboardStudio.exe (Releases)](https://github.com/AkiruLs/ClevoKeyboardStudio/releases/latest) — установка не требуется, просто запустите файл.
+<p align="center">
+  <a href="https://github.com/AkiruLs/ClevoKeyboardStudio/releases/latest">
+    <img src="docs/badge_download_ru.svg" alt="Скачать на GitHub" height="64" />
+  </a>
+</p>
 
 ![Главное окно Clevo Keyboard Studio — вкладка Подсветка](docs/screenshots/01_main.png)
 
@@ -80,13 +100,16 @@ build.bat
 
 После сборки рядом появится `ClevoKeyboardStudio.exe`.
 
-## Безопасность
+## Безопасность и контрольная сумма
 
 - Программа **не вызывает** `WriteAppSettings` и не изменяет постоянные профили подсветки в BIOS/EC.
 - Использует ту же схему масштабирования каналов RGB, что и официальный `CC40` (`R/2, G/2, B/2` для `KbType 6 / 22`).
 - Переключатель **«Вернуть исходную подсветку при выходе»** включён по умолчанию.
 - Встроенный загрузчик обновлений скачивает файлы только с `github.com/AkiruLs/ClevoKeyboardStudio` / CDN релизов GitHub, проверяет PE-заголовок Windows и никогда ничего не скачивает без вашего подтверждения.
 - Не является официальным ПО Clevo — используйте на свой страх и риск.
+
+SHA-256 (`v2.0.0` `ClevoKeyboardStudio.exe`):
+`21D47E2718628C01DE5A9DAE2053D656A5CC0750D419E2D195E76641FD75953C`
 
 ## Структура проекта
 
@@ -98,4 +121,4 @@ build.bat
 
 ## Лицензия
 
-Проект распространяется под лицензией **MIT** (подробности в файле `LICENSE`).
+Проект распространяется под лицензией **MIT** (подробности в файле [LICENSE](LICENSE)).

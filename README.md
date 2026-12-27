@@ -1,12 +1,32 @@
-# Clevo Keyboard Studio
+<div align="center">
+  <p>
+    <img src="docs/icon.png" alt="Clevo Keyboard Studio" width="144" />
+  </p>
+  <h1>Clevo Keyboard Studio</h1>
+  <p>
+    <strong>English</strong> |
+    <a href="README.ru.md">Русский</a>
+  </p>
+  <p>
+    <a href="https://github.com/AkiruLs/ClevoKeyboardStudio/releases/latest"><img src="https://img.shields.io/github/v/release/AkiruLs/ClevoKeyboardStudio" alt="Latest Release" /></a>
+    <a href="https://github.com/AkiruLs/ClevoKeyboardStudio/releases"><img src="https://img.shields.io/github/downloads/AkiruLs/ClevoKeyboardStudio/total" alt="Downloads" /></a>
+    <a href="https://github.com/AkiruLs/ClevoKeyboardStudio/blob/main/LICENSE"><img src="https://img.shields.io/github/license/AkiruLs/ClevoKeyboardStudio" alt="License" /></a>
+    <a href="https://github.com/AkiruLs/ClevoKeyboardStudio"><img src="https://img.shields.io/github/languages/code-size/AkiruLs/ClevoKeyboardStudio" alt="Code Size" /></a>
+    <img src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D6" alt="Windows 10/11 x64" />
+  </p>
+</div>
 
-**English** | [Русский](README.ru.md)
+---
 
 Lightweight Windows studio utility for controlling single-zone RGB keyboard backlighting on **Clevo**-based laptops (via the official `InsydeDCHU.dll` library from Control Center).
 
 Written in pure C# (WinForms, x64) with **zero third-party libraries, drivers, or NuGet packages**. Does not modify BIOS/EC persistent profiles, requires no administrator privileges, runs as a single portable `.exe` (~205 KB), and restores the original backlight color on exit by default.
 
-> **Download:** [Download ClevoKeyboardStudio.exe (Releases)](https://github.com/AkiruLs/ClevoKeyboardStudio/releases/latest) — portable, no installer required.
+<p align="center">
+  <a href="https://github.com/AkiruLs/ClevoKeyboardStudio/releases/latest">
+    <img src="docs/badge_download_en.svg" alt="Get it on GitHub" height="64" />
+  </a>
+</p>
 
 ![Clevo Keyboard Studio — main Lighting view](docs/screenshots/en/01_main.png)
 
@@ -80,13 +100,16 @@ build.bat
 
 This produces `ClevoKeyboardStudio.exe` in the project directory.
 
-## Safety
+## Safety & Checksum
 
 - Never calls `WriteAppSettings` and does not alter persistent BIOS/EC lighting profiles.
 - Applies the same RGB channel scaling as official `CC40` (`R/2, G/2, B/2` for `KbType 6 / 22`).
 - **Restore original backlight on exit** is enabled by default.
 - Built-in updater only downloads from `github.com/AkiruLs/ClevoKeyboardStudio` / GitHub asset CDN, validates the Windows PE header, and never downloads without your explicit confirmation.
 - Unofficial tool, not affiliated with Clevo — use at your own risk.
+
+SHA-256 (`v2.0.0` `ClevoKeyboardStudio.exe`):
+`21D47E2718628C01DE5A9DAE2053D656A5CC0750D419E2D195E76641FD75953C`
 
 ## Project Structure
 
@@ -98,4 +121,4 @@ This produces `ClevoKeyboardStudio.exe` in the project directory.
 
 ## License
 
-Licensed under the **MIT License** (see `LICENSE`).
+Licensed under the **MIT License** (see [LICENSE](LICENSE)).
