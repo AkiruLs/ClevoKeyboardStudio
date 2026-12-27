@@ -2,47 +2,61 @@
 
 **English** | [Русский](README.ru.md)
 
-Lightweight Windows utility for controlling single-zone RGB keyboard backlighting on **Clevo**-based laptops (via the official `InsydeDCHU.dll` library from Control Center).
+Lightweight Windows studio utility for controlling single-zone RGB keyboard backlighting on **Clevo**-based laptops (via the official `InsydeDCHU.dll` library from Control Center).
 
-Written in pure C# (WinForms, x64) with **zero third-party libraries, drivers, or NuGet packages**. Does not modify BIOS/EC persistent profiles, requires no administrator privileges, and restores the original backlight color on exit by default.
+Written in pure C# (WinForms, x64) with **zero third-party libraries, drivers, or NuGet packages**. Does not modify BIOS/EC persistent profiles, requires no administrator privileges, runs as a single portable `.exe` (~205 KB), and restores the original backlight color on exit by default.
 
 > **Download:** [Download ClevoKeyboardStudio.exe (Releases)](https://github.com/AkiruLs/ClevoKeyboardStudio/releases/latest) — portable, no installer required.
 
-![Clevo Keyboard Studio — compact main window](docs/screenshots/en/01_main.png)
+![Clevo Keyboard Studio — main Lighting view](docs/screenshots/en/01_main.png)
 
 ## Features
 
-- **Bilingual UI (English / Russian)** — auto-detects Windows language on first run, with a live **`EN` / `RU`** toggle in the header (no restart required).
-- **Contextual layout** — only displays controls relevant to the selected mode; the key-reaction and audio sections collapse cleanly to a single row when turned off.
-- **5 lighting modes**:
-  - **Static** — smooth live color picker (updates the keyboard in a background thread without UI lag).
+- **Modern Dark Studio UI & Live Preview** — frameless Windows 11 rounded dark interface with a real-time glowing keyboard preview (`raw` vs `calibrated` color toggle) and 4 clean workspaces: **Lighting**, **Reaction & Audio**, **Calibration**, and **Presets**.
+- **Bilingual UI (English / Russian)** — auto-detects Windows language on first run, with a live **`EN` / `RU`** switch in the top bar (no restart required).
+- **Built-in GitHub Auto-Updater** — checks GitHub Releases on startup (can be disabled in settings) or manually via **Check for updates**. When a newer version is released, an **Update** banner appears in the sidebar showing release notes; downloading and replacing the `.exe` happens **only when you click Download & update**, verified against official GitHub domains and PE header checks.
+- **5 Lighting Modes**:
+  - **Static** — quick color swatches plus a frameless live HSV/RGB/HEX color picker with a **Screen Eyedropper (`Picker`)**.
   - **Rainbow** — continuous hue cycle across the full spectrum.
-  - **Gradient** — customizable palette up to 16 colors (add/remove swatches in one click).
+  - **Gradient** — customizable palette up to 16 colors (add/remove/edit swatches in one click).
   - **Breathing** — soft pulse using a single color or your full palette.
-  - **Screen (Ambilight)** — captures screen color using fast GDI `StretchBlt` into `32×18`. Choose **Dominant** (most frequent color) or **Average** (overall color), and pick the capture area: **Full screen**, **Bottom** (lower third right above the keyboard), or a custom drag-to-select **Region**.
-- **Brightness & motion**:
+  - **Screen (Ambilight)** — zero-allocation persistent DIB section screen capture (`32×18`) with minimal CPU overhead. Choose **Dominant** (most frequent color) or **Average** (overall color), and pick the capture area: **Full screen**, **Bottom** (lower third right above the keyboard), or a custom drag-to-select **Region**.
+- **Brightness & Motion**:
   - **Level** — 5 hardware brightness steps from Control Center.
   - **Max brightness (`10%–100%`)** — always available; smoothly caps output brightness in every mode.
-  - **Min brightness (`0%–100%`)** — shown for `Screen` and `Breathing` (and separate **Min brightness** sliders are available inside **Key & click reaction** and **Audio equalizer** so idle backlight can stay off at `0%` or glow softly).
+  - **Min brightness (`0%–100%`)** — shown for `Screen` and `Breathing` (plus independent **Min brightness** sliders inside **Key & click reaction** and **Audio equalizer** so idle backlight can stay off at `0%` or glow softly).
   - **Speed** (`1%–100%`, fine `−0.5` / `+0.5` steps, `Pause / Play`) — shown for animated modes (`Rainbow`, `Gradient`, `Breathing`).
   - **Smoothness** (`0%–100%`) — controls interpolation/smoothing in every non-static mode.
-- **Key & click reaction (overlay on any mode)**:
-  - Separate toggles for **Keyboard** keys and **Mouse** buttons (`GetAsyncKeyState`, no global hooks).
-  - Independent **Attack** (`Instant–450 ms`), **Decay** (`150 ms–2.4 s`), and **Min brightness** (`0%–100%`) sliders.
-  - **Stay lit while key is held** — keeps the flash lit until the key/button is released.
-  - Flash color options: **Mode color**, **Custom** (cycles through your palette), or **Random** (vivid non-repeating hues).
-- **Audio equalizer (WASAPI Loopback FFT)**:
+- **Key & Click Reaction (overlay on any mode)**:
+  - Separate toggles for **Keyboard** keys and **Mouse** clicks (works with any mouse via `GetAsyncKeyState`, no global hooks).
+  - Independent **Attack** (`Instant–450 ms`), **Decay** (`150 ms–2.4 s`), **Min brightness** (`0%–100%`), and **Stay lit while key is held**.
+  - Flash color modes: **Mode**, **Custom** (cycles through your palette), **Random** (vivid non-repeating hues), or **Per-key** (assign a custom backlight color to individual keys).
+- **Audio Equalizer (WASAPI Loopback FFT)**:
   - Captures system audio directly via Windows WASAPI Loopback across 8 logarithmic bands (`60, 150, 350, 750, 1.5k, 3k, 6k, 12k` Hz).
-  - Interactive studio equalizer curve with segmented LED spectrum bars, peak-hold caps, **Sensitivity**, **Min brightness**, and presets (`Flat`, `Bass`, `Vocal`, `Treble`). Double-click or right-click any band to reset it to `1×`.
-- **Settings & tray**: minimizes to the system tray when effects are active; saves settings to `%APPDATA%\ClevoKeyboardStudio\settings.ini` (click **Settings folder** in the header to open it directly).
+  - Zero-allocation studio equalizer curve with segmented LED bars, peak-hold caps, **Sensitivity**, **Min brightness**, and presets (`Flat`, `Bass`, `Vocal`, `Treble`). Double-click or right-click any band to reset it to `1×`.
+- **Keyboard RGB Calibration & White Test** — tune individual `R / G / B` channel multipliers (`50%–100%`) to compensate for LED tint, with side-by-side raw/calibrated swatches and a toggleable **Test pure white** mode.
+- **Presets & `.clevopreset` Files** — 4 quick preset slots (saving mode, colors, palette, EQ, and per-key map) plus **Export / Import `.clevopreset`** files to back up or share setups.
+- **Auto-save, Tray, Single-Instance & Sleep Recovery**:
+  - Switch between **Auto-save** and manual **Save** (with an unsaved-changes confirmation prompt on exit).
+  - Re-launching the `.exe` brings the existing or tray window to the foreground instead of opening a duplicate.
+  - Automatically restores your active lighting after Windows sleep / lid open when the laptop EC resets the keyboard to its default color.
+  - Stores settings cleanly in `%APPDATA%\ClevoKeyboardStudio\settings.ini` (open directly via **Calibration → Settings folder**).
 
-![Active Screen mode, key-press hold reaction, and studio audio equalizer](docs/screenshots/en/02_active_eq.png)
+![Key & click reaction and 8-band WASAPI audio equalizer](docs/screenshots/en/02_active_eq.png)
 
-## Live Color Picker
+## Per-Key Color Mapping
 
-Color preview is dispatched on a background coalescing thread (`BeginSetAllColor`), so dragging across the palette stays smooth.
+In **Per-key** flash mode, click **Edit** to open the visual keyboard editor. Click any key on screen — or press the physical key on your laptop — to pick the color the keyboard flashes when that key is pressed. Includes a one-click **WASD preset** and fallback behavior for unmapped keys (`Mode color`, `Ignore`, or `Random`).
 
-![Color picker](docs/screenshots/en/03_color_picker.png)
+![Visual per-key color mapping editor](docs/screenshots/en/04_key_editor.png)
+
+## Live Color Picker & Presets
+
+Color preview is dispatched on a background coalescing thread (`BeginSetAllColor`), so dragging across the HSV square or using the **Screen Eyedropper (`Picker`)** stays smooth.
+
+![Live color picker with screen eyedropper](docs/screenshots/en/03_color_picker.png)
+
+![Presets workspace with .clevopreset export and import](docs/screenshots/en/05_presets.png)
 
 ## Requirements
 
@@ -71,13 +85,14 @@ This produces `ClevoKeyboardStudio.exe` in the project directory.
 - Never calls `WriteAppSettings` and does not alter persistent BIOS/EC lighting profiles.
 - Applies the same RGB channel scaling as official `CC40` (`R/2, G/2, B/2` for `KbType 6 / 22`).
 - **Restore original backlight on exit** is enabled by default.
+- Built-in updater only downloads from `github.com/AkiruLs/ClevoKeyboardStudio` / GitHub asset CDN, validates the Windows PE header, and never downloads without your explicit confirmation.
 - Unofficial tool, not affiliated with Clevo — use at your own risk.
 
 ## Project Structure
 
-- `Hardware.cs` — `InsydeDCHU.dll` auto-discovery and async sender, GDI screen sampling, `GetAsyncKeyState` input polling, WASAPI Loopback + FFT.
-- `StudioControls.cs` — localization helper (`Loc`), custom theme controls (toggles, sliders, segmented bars, LED analyzer EQ curve, fast color picker).
-- `Program.cs` — main window, contextual reflow, effects engine, tray icon, and `%APPDATA%` settings persistence.
+- `Hardware.cs` — `InsydeDCHU.dll` auto-discovery & async sender, RGB calibration, zero-alloc DIB screen sampler, `GetAsyncKeyState` per-key polling, WASAPI Loopback + FFT, and GitHub Releases auto-updater.
+- `StudioControls.cs` — localization helper (`Loc`), dark studio theme controls (live keyboard preview, toggles, sliders, segmented bars, LED analyzer EQ curve, live color picker + eyedropper, visual per-key editor, update dialog).
+- `Program.cs` — frameless 4-tab studio window, effects engine, presets & `.clevopreset` I/O, single-instance wakeup, wake-from-sleep restore, tray icon, and `%APPDATA%` settings persistence.
 - `app.ico` — application icon.
 - `build.bat` — one-click build script using `csc.exe`.
 
